@@ -1,0 +1,1030 @@
+<!--%%HEAD%%-->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+html { --top: 46px; }   /* Standard; der Wert aus dem Formular (:root) hat Vorrang */
+html, body { margin: 0; padding: 0; background: rgb(240,240,240); height: 100%; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overflow: auto; }
+[hidden] { display: none !important; }
+.ev {
+    font-family: 'Poppins', Arial, sans-serif; color: #54575A; background: rgb(240,240,240);
+    padding: max(14px, var(--top)) 18px 8px; box-sizing: border-box; font-size: 13px; line-height: 1.35;
+    display: flex; flex-direction: column; gap: 12px; min-height: 100%;
+    user-select: none; -webkit-user-select: none;
+}
+.ev * { box-sizing: border-box; font-family: inherit; }
+
+/* Kopf */
+.ev-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.ev-title { font-size: 24px; font-weight: 700; white-space: nowrap; }
+.ev-info { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-variant-numeric: tabular-nums; }
+.ev-right { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ev-stand { font-size: 12px; margin-right: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ev-pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 6px 12px; font-weight: 600; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ev-pill.klein { padding: 3px 10px; font-size: 11.5px; }
+.ev-pill.good  { background: #dcfce7; color: #166534; }
+.ev-pill.muted { background: #e2e8f0; color: #54575A; }
+.ev-pill.warn  { background: #fef3c7; color: #92400e; }
+.ev-pill.blue  { background: #dbeafe; color: #1d4ed8; }
+.ev-pill.bad   { background: #fee2e2; color: #b91c1c; }
+.ev-live { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #16a34a; margin-right: 6px; box-shadow: 0 0 0 3px rgba(22,163,74,.18); }
+.ev-pill.muted .ev-live { background: #94a3b8; box-shadow: none; }
+
+/* Raster: oben die Übersicht, darunter eine Karte je Gerät */
+.ev-top, .ev-dev { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.ev-top { align-items: stretch; } .ev-dev { align-items: start; }
+@media (min-width: 730px) and (max-width: 1079px) { #k-src:not([hidden]) + #k-gen { grid-column: 1 / -1; } }
+
+/* Karten */
+.ev-card { position: relative; background: #fff; border: 1px solid #e1e8f0; border-radius: 14px; padding: 14px 16px;
+    box-shadow: 0 2px 8px rgba(15,23,42,.035); min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.ev-h { font-size: 13px; font-weight: 700; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; white-space: nowrap; }
+.ev-h > span { font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+.ev-h.klick { cursor: pointer; margin: -8px -10px 4px; padding: 8px 10px 6px; border-radius: 10px; }
+.ev-h.klick:hover, .ev-h.klick:focus-visible { background: #eef4fb; outline: none; }
+.ev-h.klick:focus { outline: none; }
+.ev-h svg { flex: none; width: 20px; height: 20px; }
+.ev-h .n { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
+.ev-zoom { font-weight: 400; opacity: .55; margin-left: 2px; flex: none; }
+.ev-label { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-big { font-size: 46px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ev-big small { font-size: 20px; font-weight: 600; margin-left: 6px; }
+.ev-mid { font-size: 27px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ev-mid small { font-size: 14px; font-weight: 600; margin-left: 4px; }
+.ev-hostline { font-size: 12px; margin-top: 8px; padding: 5px 9px; background: #f8fafc; border-radius: 8px; font-variant-numeric: tabular-nums; }
+.ev-hostline b { font-weight: 600; }
+.ev-hostline.ok { background: #f0fdf4; color: #166534; } .ev-hostline.warn { background: #fef3c7; color: #92400e; } .ev-hostline.bad { background: #fee2e2; color: #b91c1c; }
+.ev-sbar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: #e2e8f0; }
+.ev-sbar div { height: 100%; border-radius: 999px; transition: width .4s ease; }
+.ev-pair { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; padding-top: 12px; }
+.ev-pair > div { border-top: 1px solid #e2e8f0; padding-top: 6px; min-width: 0; }
+.ev-num { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-num small { font-size: 11px; font-weight: 600; margin-left: 4px; }
+.ev-foot { font-size: 11px; margin-top: auto; }
+.ev-leer { font-size: 12.5px; background: #f8fafc; border-radius: 10px; padding: 12px 14px; }
+
+/* Gerätekarte */
+.ev-dtop { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.ev-dtop .r { text-align: right; font-size: 12px; min-width: 0; font-variant-numeric: tabular-nums; }
+.ev-dtop .r b { font-weight: 600; }
+.ev-rows { display: flex; flex-direction: column; margin-top: 6px; }
+.ev-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; min-height: 40px; padding: 5px 0; border-top: 1px solid #edf1f5; font-size: 12.5px; }
+.ev-rows > .ev-row:first-child { border-top: 0; }
+.ev-row > .l { flex: 1 1 auto; min-width: 0; }
+.ev-row > .w { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.ev-row.unter > .l { padding-left: 12px; }
+.ev-row.blass > .l, .ev-row.blass > .w { opacity: .55; }
+.ev-row.eng { flex-wrap: nowrap; } .ev-row.eng > :last-child { flex: none; }
+.ev-row.warten { opacity: .7; }
+
+/* Bedienelemente */
+.ev-seg { display: inline-flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.ev-seg button { cursor: pointer; border: 0; border-radius: 999px; min-height: 30px; min-width: 34px; padding: 4px 13px; font-size: 12px; font-weight: 600;
+    color: #54575A; background: #f1f5f9; font-variant-numeric: tabular-nums; transition: background .15s, box-shadow .15s; }
+.ev-seg button.blue { background: #dbeafe; color: #1d4ed8; } .ev-seg button.bad { background: #fee2e2; color: #b91c1c; } .ev-seg button.good { background: #dcfce7; color: #166534; }
+.ev-seg button:hover { box-shadow: inset 0 0 0 2px rgba(37,99,235,.28); }
+.ev-seg button.on { background: #2563eb; color: #fff; }
+.ev-seg button.on.bad { background: #dc2626; } .ev-seg button.on.good { background: #15803d; }
+.ev-seg button:focus-visible, .ev-knopf:focus-visible, .ev-pm:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.ev-row.regler > .l { flex: 1 1 40%; } .ev-regler { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; }
+.ev-pm { cursor: pointer; border: 0; width: 32px; height: 32px; border-radius: 50%; background: #eef4fb; color: #1d4ed8; font-size: 18px; line-height: 1; font-weight: 600; flex: none; padding: 0; }
+.ev-pm:hover { background: #dbeafe; }
+.ev-regler input { flex: 1; min-width: 0; margin: 0; height: 32px; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; --p: 0%; }
+.ev-regler input::-webkit-slider-runnable-track { height: 8px; border-radius: 999px; background: linear-gradient(to right, #2563eb var(--p), #e2e8f0 var(--p)); }
+.ev-regler input::-moz-range-track { height: 8px; border-radius: 999px; background: #e2e8f0; }
+.ev-regler input::-moz-range-progress { height: 8px; border-radius: 999px; background: #2563eb; }
+.ev-regler input::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -6px; border-radius: 50%; background: #fff; border: 5px solid #2563eb; box-shadow: 0 1px 4px rgba(15,23,42,.2); }
+.ev-regler input::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 5px solid #2563eb; }
+.ev-regler input:focus { outline: none; } .ev-regler input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(37,99,235,.25); }
+.ev-schalter { cursor: pointer; border: 0; padding: 0; width: 46px; height: 26px; border-radius: 999px; background: #cbd5e1; position: relative; transition: background .15s; flex: none; }
+.ev-schalter::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(15,23,42,.25); transition: left .15s; }
+.ev-schalter.on { background: #2563eb; } .ev-schalter.on::after { left: 23px; }
+.ev-schalter:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.ev-feld { display: inline-flex; align-items: center; gap: 6px; }
+.ev-feld input { font: inherit; font-size: 13px; color: #54575A; border: 1px solid #d5dde7; border-radius: 8px; padding: 5px 9px; background: #fff; font-variant-numeric: tabular-nums; }
+.ev-feld input[type=number] { width: 92px; text-align: right; } .ev-feld input[type=text] { width: 170px; }
+.ev-feld input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
+.ev-knopf { cursor: pointer; border: 0; border-radius: 999px; padding: 6px 13px; font-size: 12px; font-weight: 600; background: #fff; color: #1d4ed8; box-shadow: inset 0 0 0 1px #c7d7f0; text-decoration: none; display: inline-block; }
+.ev-knopf:hover { background: #eef4fb; }
+
+/* Tooltip und Popup */
+.kc-tip { position: absolute; top: 8px; background: #fff; border: 1px solid #e1e8f0; border-radius: 10px; padding: 8px 12px;
+    box-shadow: 0 8px 24px rgba(15,23,42,.12); font-size: 12px; z-index: 4; pointer-events: none; display: none; color: #54575A; white-space: nowrap; }
+.kc-tip h4 { margin: 0 0 4px; font-size: 13px; }
+.kc-tip div { display: flex; justify-content: space-between; gap: 14px; font-variant-numeric: tabular-nums; }
+.kc-tip div span i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+.kc-tip div b { font-weight: 600; }
+.kc-vline { position: absolute; width: 1px; background: #2563eb; pointer-events: none; display: none; }
+.kc-pop { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: calc(var(--top) + 4px) 12px 12px; box-sizing: border-box;
+    font-family: 'Poppins', Arial, sans-serif; color: #54575A; font-size: 14px; line-height: 1.4; }
+.kc-pop * { box-sizing: border-box; font-family: inherit; }
+.kc-pop svg text { font-family: 'Poppins', Arial, sans-serif; }
+.kc-pop-bg { position: fixed; inset: 0; background: rgba(30,41,59,.45); cursor: pointer; }
+.kc-pop-box { position: relative; background: #fff; border-radius: 16px; width: min(1560px, 96vw); max-height: 100%; overflow: auto; padding: 0 24px 22px; box-shadow: 0 20px 60px rgba(15,23,42,.25); }
+.kc-pop-head { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; background: #fff; padding: 16px 0 10px; z-index: 5; border-bottom: 1px solid #edf1f5; margin-bottom: 12px; }
+.kc-pop-head > div:first-child { min-width: 0; flex: 0 1 auto; }
+.kc-pop-title { font-size: 20px; font-weight: 700; }
+.kc-pop-sub { font-size: 13px; }
+.kc-pop-x { margin-left: auto; cursor: pointer; border: 0; padding: 0; color: inherit; font-size: 24px; line-height: 1; width: 38px; height: 38px; border-radius: 50%; background: #f1f5f9; display: flex; align-items: center; justify-content: center; flex: none; }
+.kc-pop-x:hover { background: #e2e8f0; }
+.kc-pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; }
+.kc-pv { background: #f8fafc; border-radius: 10px; padding: 8px 12px; min-width: 0; }
+.kc-pv.key { background: #eef4fb; }
+.kc-pv > span { font-size: 12px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kc-pv b { font-size: 21px; display: block; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kc-pv b small { font-size: 12px; font-weight: 600; margin-left: 4px; }
+.kc-pv.text { grid-column: span 2; } .kc-pv.text b { font-size: 15px; line-height: 1.35; white-space: normal; padding: 3px 0; }
+.kc-pv em { font-style: normal; font-size: 11.5px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kc-ctl { background: #f8fafc; border: 1px solid #e1e8f0; border-radius: 12px; padding: 4px 16px; margin-top: 6px; columns: 2; column-gap: 40px; }
+.kc-ctl .ev-row { break-inside: avoid; } .kc-ctl .ev-row:first-child { border-top: 0; }
+.kc-rng { display: flex; gap: 6px; margin: 18px 0 4px; align-items: center; flex-wrap: wrap; }
+.kc-rng button { cursor: pointer; border: 0; padding: 5px 14px; border-radius: 999px; background: #f1f5f9; font-size: 13px; font-weight: 600; color: #54575A; }
+.kc-rng button.on { background: #2563eb; color: #fff; } .kc-rng button.nav { padding: 5px 11px; } .kc-rng button:disabled { opacity: .4; cursor: default; }
+.kc-rng:empty { display: none; } .kc-rng .sep { width: 10px; } .kc-rng b { font-size: 13px; font-weight: 600; margin: 0 4px; } .kc-rng em { font-style: normal; font-size: 12px; margin-left: 10px; }
+.kc-psec { font-weight: 700; font-size: 15px; margin: 16px 0 4px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.kc-psec span { font-weight: 400; font-size: 12px; }
+.kc-psec .mm { margin-left: auto; display: flex; gap: 6px; }
+.kc-psec .mm b { font-weight: 600; font-size: 12px; background: #f8fafc; border-radius: 999px; padding: 2px 10px; font-variant-numeric: tabular-nums; }
+.kc-plegend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; margin: 2px 0; }
+.kc-plegend i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 5px; } .kc-plegend i.band { height: 10px; opacity: .35; }
+.kc-chart { position: relative; min-height: 60px; touch-action: pan-y; }
+.kc-chart svg { display: block; width: 100%; } .kc-chart svg text { fill: #6b7280; font-size: 12px; }
+.kc-na { background: #f8fafc; border-radius: 10px; padding: 10px 14px; font-size: 12.5px; margin-top: 12px; }
+.kc-cols2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 22px; }
+.kc-datei { overflow: auto; margin-top: 12px; border: 1px solid #e1e8f0; border-radius: 12px; }
+.kc-datei pre { margin: 0; padding: 12px 14px; font: 12px/1.5 ui-monospace, Consolas, monospace !important; white-space: pre-wrap; }
+.kc-tab { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.kc-tab th { text-align: left; font-weight: 600; padding: 7px 10px; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+.kc-tab td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #f1f5f9; } .kc-tab tbody tr:nth-child(odd) td { background: #f8fafc; }
+.ev-toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 1100; background: #fee2e2; color: #b91c1c; border-radius: 12px; padding: 10px 18px; font: 600 13px 'Poppins', Arial, sans-serif; box-shadow: 0 8px 24px rgba(15,23,42,.18); max-width: 90vw; }
+@media (max-width: 900px) { .kc-cols2 { grid-template-columns: minmax(0, 1fr); } .kc-pop-box { padding: 0 12px 14px; } .kc-ctl { columns: 1; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* iPhone / schmale Kachel */
+@media (max-width: 600px) {
+    .ev { padding: max(10px, var(--top)) 10px 8px; font-size: 12px; gap: 10px; }
+    .ev-head { gap: 6px 10px; } .ev-title { font-size: 19px; }
+    .ev-info { font-size: 12px; white-space: normal; flex: 1 1 100%; }
+    .ev-right { margin-left: 0; gap: 5px; } .ev-stand { font-size: 11px; flex: 1 1 100%; margin: 0; }
+    .ev-pill { padding: 4px 9px; font-size: 11px; } .ev-live { width: 7px; height: 7px; margin-right: 5px; }
+    .ev-top, .ev-dev { gap: 10px; }
+    .ev-card { padding: 10px 12px; border-radius: 12px; }
+    .ev-big { font-size: 32px; } .ev-big small { font-size: 15px; margin-left: 4px; }
+    .ev-mid { font-size: 23px; }
+    .ev-seg button { min-height: 34px; } .ev-pm { width: 36px; height: 36px; }
+    .ev-feld input { font-size: 16px; }   /* 16 px: kein automatisches Zoomen auf dem iPhone */
+    .kc-tip { font-size: 11px; padding: 6px 9px; white-space: normal; max-width: calc(100% - 8px); }
+    .nur-gross, .kc-rng em { display: none; }
+    .kc-pop { padding: var(--top) 0 0; align-items: stretch; font-size: 12px; }
+    .kc-pop-box { width: 100%; max-height: none; border-radius: 14px 14px 0 0; }
+    .kc-pop-title { font-size: 17px; } .kc-pop-sub { font-size: 11px; }
+    .kc-pgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } .kc-pv { padding: 6px 9px; } .kc-pv b { font-size: 16px; }
+    .kc-rng { gap: 4px; } .kc-rng button { padding: 6px 9px; font-size: 12px; } .kc-rng b { font-size: 11px; margin: 0; } .kc-rng .sep { width: 2px; }
+    .kc-psec { font-size: 13px; gap: 2px 8px; } .kc-psec span { font-size: 11px; }
+    .kc-psec .mm { margin-left: 0; flex-wrap: wrap; gap: 4px; flex-basis: 100%; } .kc-psec .mm b { font-size: 10.5px; padding: 2px 7px; }
+    .kc-chart svg text { font-size: 10px; } .kc-ctl { padding: 2px 12px; }
+}
+</style>
+
+<div class="ev" id="ev">
+    <header class="ev-head">
+        <div class="ev-title" id="h-title" hidden></div>
+        <div class="ev-info" id="h-info"></div>
+        <div class="ev-right"><span class="ev-stand" id="h-stand"></span><span class="ev-pill" id="h-live"></span><span class="ev-pill" id="h-src"></span><span class="ev-pill warn" id="h-warn"></span><span class="ev-pill bad" id="h-bad"></span></div>
+    </header>
+    <div class="ev-top">
+        <section class="ev-card" id="k-plan"></section>
+        <section class="ev-card" id="k-src" hidden></section>
+        <section class="ev-card" id="k-gen"></section>
+    </div>
+    <div class="ev-dev" id="k-dev"></div>
+    <footer class="ev-foot">Balken = Leistung / Maximalleistung: grün in Ordnung · gelb Bedingung nicht erfüllt · rot Gerät gestört · Karten mit ⤢ anklicken = Verlauf und Details · Neue Geräte und Variablen des Optimierers erscheinen automatisch</footer>
+</div>
+
+<div class="kc-pop" id="pop" hidden>
+    <div class="kc-pop-bg" data-close="1"></div>
+    <div class="kc-pop-box" id="pop-box" role="dialog" aria-modal="true" aria-labelledby="pop-title">
+        <div class="kc-pop-head">
+            <div><div class="kc-pop-title" id="pop-title"></div><div class="kc-pop-sub" id="pop-sub"></div></div>
+            <button class="kc-pop-x" data-close="1" title="Schließen" aria-label="Schließen">&times;</button>
+        </div>
+        <div class="kc-pgrid" id="pop-kz"></div>
+        <div id="pop-ctl"></div>
+        <div class="kc-rng" id="pop-rng"></div>
+        <div id="pop-charts"></div>
+    </div>
+</div>
+<div class="ev-toast" id="toast" role="alert" hidden></div>
+
+<script>
+(function () {
+    'use strict';
+
+    var BLAU = '#2563eb', TUERKIS = '#0d9488', ORANGE = '#d97706', LILA = '#7c3aed', GRUEN = '#16a34a', ROT = '#dc2626', GELB = '#ca8a04';
+    var WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+    var MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+    var CLIENT = Math.random().toString(36).slice(2, 8);
+
+    var S = { cfg: {}, general: [], source: null, devices: [], v: {}, offset: 0, tz: -new Date().getTimezoneOffset() * 60, now: 0, last: 0 };
+    var PEND = {};   // gerade bediente Werte, bis Symcon den neuen Wert meldet
+    var POP = { open: false, key: null, range: 'day', offset: 0, rid: '', data: null, charts: [], rows: [] };
+    var zeilen = []; // alle Zeilen der Karten: { node, neu() }
+    var karten = {};
+
+    // ------------------------------------------------------------------
+    //  Hilfsfunktionen
+    // ------------------------------------------------------------------
+    function $(id) { return document.getElementById(id); }
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    function isNum(v) { return typeof v === 'number' && isFinite(v); }
+    function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+    var nfc = {};
+    function nf(v, d) {
+        if (!isNum(v)) { return '–'; }
+        d = clamp(d | 0, 0, 6);
+        if (!nfc[d]) { nfc[d] = new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+        return nfc[d].format(v);
+    }
+    function pad2(n) { return (n < 10 ? '0' : '') + n; }
+    function watt(v) {
+        if (!isNum(v)) { return ['–', '']; }
+        var a = Math.abs(v);
+        return a >= 1e6 ? [nf(v / 1e6, 3), 'MW'] : (a >= 1000 ? [nf(v / 1000, 2), 'kW'] : [nf(v, 0), 'W']);
+    }
+    function arb(v) {
+        if (!isNum(v)) { return ['–', '']; }
+        return Math.abs(v) >= 1000 ? [nf(v / 1000, 2), 'MWh'] : [nf(v, Math.abs(v) < 10 ? 2 : 1), 'kWh'];
+    }
+    function txt(a) { return a[0] + (a[1] ? ' ' + a[1] : ''); }
+    function nowSec() { return (Date.now() + S.offset) / 1000; }
+    // Zeiten in der Zeitzone des Symcon-Servers
+    function D(ts) { return new Date((ts + S.tz) * 1000); }
+    function TS(y, mo, d, h) { return Date.UTC(y, mo, d, h || 0) / 1000 - S.tz; }
+    function datum(d) { return pad2(d.getUTCDate()) + '.' + pad2(d.getUTCMonth() + 1) + '.'; }
+    function uhr(d) { return pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()); }
+    // Nur schreiben, wenn sich etwas geändert hat (kein Neuaufbau, kein Flackern)
+    function setText(e, t) { t = t == null ? '' : String(t); if (e && e.__t !== t) { e.textContent = t; e.__t = t; } }
+    function setCss(e, k, v) { if (e && e.style[k] !== v) { e.style[k] = v; } }
+    function setAttr(e, k, v) { if (e && e.getAttribute(k) !== v) { e.setAttribute(k, v); } }
+    function setKlasse(e, c) { if (e && e.className !== c) { e.className = c; } }
+    function setZahl(e, a) {
+        if (!e) { return; }
+        if (!e.__z) { e.innerHTML = '<span></span><small></small>'; e.__z = [e.firstChild, e.lastChild]; }
+        setText(e.__z[0], a[0]);
+        setText(e.__z[1], a[1]);
+        setCss(e.__z[1], 'display', a[1] ? '' : 'none');
+    }
+    function setPill(e, klasse, text) { e.hidden = !text; if (text) { setKlasse(e, 'ev-pill ' + klasse); setText(e, text); } }
+    function baue(html) { var d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; }
+    var toastT = null;
+    function toast(text) { setText($('toast'), text); $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { $('toast').hidden = true; }, 6000); }
+
+    // ------------------------------------------------------------------
+    //  Werte und Formatierung
+    // ------------------------------------------------------------------
+    function wert(n) {
+        if (!n) { return null; }
+        if (PEND[n.o]) { return PEND[n.o].v; }
+        var v = S.v[n.o];
+        return v ? v[0] : null;
+    }
+    function dauer(s) {
+        if (!isNum(s)) { return '–'; }
+        s = Math.round(s);
+        var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60, t = [];
+        if (h) { t.push(h + ' h'); }
+        if (m) { t.push(m + ' min'); }
+        if (r) { t.push(r + ' s'); }
+        return t.join(' ') || '0 min';
+    }
+    var WF = { W: 1, kW: 1000, MW: 1e6 };
+    // [Zahl oder Text, Einheit]
+    function format(n) {
+        var v = wert(n), server = S.v[n.o] ? S.v[n.o][1] : '', suf = (n.suf || '').trim(), i;
+        if (v === null || v === undefined) { return ['–', '']; }
+        if (n.ctl === 'time') { return [v > 0 ? uhr(D(v)) : '–', '']; }
+        if (n.ctl === 'datetime') { return [v > 0 ? datum(D(v)) + D(v).getUTCFullYear() + ' ' + uhr(D(v)) : '–', '']; }
+        if (n.ctl === 'duration') { return [dauer(v), '']; }
+        if (n.ctl === 'enum') {
+            for (i = 0; i < n.opts.length; i++) { if (n.opts[i][0] === v || +n.opts[i][0] === v) { return [n.opts[i][1], '']; } }
+            return [server || String(v), ''];
+        }
+        if (typeof v === 'boolean') {
+            for (i = 0; i < (n.opts || []).length; i++) { if (!!n.opts[i][0] === v && n.opts[i][1]) { return [n.opts[i][1], '']; } }
+            return [v ? 'Ein' : 'Aus', ''];
+        }
+        if (isNum(v)) {
+            // Texte wie "Unbegrenzt" aus dem Profil haben Vorrang vor der Zahl
+            if (!PEND[n.o] && server && !/\d/.test(server) && server.trim() !== '-') { return [server, '']; }
+            if (WF[suf]) { return watt(v * WF[suf]); }
+            if (n.pct && n.max > n.min) { return [nf((v - n.min) / (n.max - n.min) * 100, 0), '%']; }
+            return [(n.pre || '') + nf(v, n.dig), suf];
+        }
+        return [String(v) || '–', ''];
+    }
+    function leistung(n) {
+        var v = wert(n);
+        if (!n || !isNum(n.pf)) { return null; }
+        if (typeof v === 'boolean') { return v ? n.pf : 0; }
+        return isNum(v) ? v * n.pf : null;
+    }
+    function rolle(d, r) { for (var i = 0; i < d.nodes.length; i++) { if (d.nodes[i].role === r) { return d.nodes[i]; } } return null; }
+    // Automatisch / Inaktiv / Aktiv an der Bezeichnung erkennen; alles andere bleibt neutral
+    function modusArt(text) {
+        text = String(text || '').toLowerCase();
+        if (/auto/.test(text)) { return 'blue'; }
+        if (/^(inakt|inact|aus|off|deakt)/.test(text)) { return 'bad'; }
+        return /^(akt|act|ein|on)/.test(text) ? 'good' : '';
+    }
+    function lage(text) {
+        text = String(text || '').trim();
+        if (/nicht reagiert|not respond|fehler|error|störung/i.test(text)) { return 'bad'; }
+        return text === '' || /^(ok|okay|–|-)$/i.test(text) ? 'ok' : 'warn';
+    }
+    function rechne(d) {
+        var mode = rolle(d, 'mode'), cond = rolle(d, 'cond'), soc = rolle(d, 'soc'), op = rolle(d, 'opmode');
+        var r = { ist: leistung(rolle(d, 'usage')), soll: leistung(rolle(d, 'status')), modus: mode ? format(mode)[0] : '', bed: cond ? String(wert(cond) || '') : '' };
+        r.art = modusArt(r.modus);
+        r.lage = cond ? lage(r.bed) : 'ok';
+        r.gemessen = isNum(r.ist);
+        r.P = r.gemessen ? r.ist : r.soll;
+        r.soc = soc ? wert(soc) : null;
+        r.op = op ? format(op)[0] : '';
+        r.last = d.max > 0 && isNum(r.P) ? Math.abs(r.P) / d.max : null;
+        r.farbe = r.lage === 'bad' ? ROT : (r.lage === 'warn' ? GELB : GRUEN);
+        return r;
+    }
+    function quelle() {
+        var q = S.source;
+        if (!q) { return null; }
+        var a = leistung(q.nodes[0]), b = q.nodes[1] ? leistung(q.nodes[1]) : 0;
+        if (!isNum(a)) { return null; }
+        var P = a * q.sign - (b || 0);
+        if (q.mode === 'absolute') { return { P: P, name: 'Verfügbare Leistung', kurz: 'Verfügbar', klasse: 'good', absolut: true }; }
+        return { P: P, name: P < 0 ? 'Defizit' : 'Überschuss', kurz: P < 0 ? 'Defizit' : 'Überschuss', klasse: P < 0 ? 'blue' : 'good', absolut: false };
+    }
+    function planNode() {
+        for (var i = 0; i < S.general.length; i++) { if (/^(geplanter verbrauch|planned)/i.test(S.general[i].label)) { return S.general[i]; } }
+        return null;
+    }
+    function summe() {
+        var s = 0, max = 0, n = 0;
+        S.devices.forEach(function (d) { var r = rechne(d); if (isNum(r.P)) { s += r.P; n++; } max += d.max || 0; });
+        return { P: n ? s : null, max: max };
+    }
+
+    // ------------------------------------------------------------------
+    //  Nachrichten vom Modul
+    // ------------------------------------------------------------------
+    var aufbau = true;
+    window.handleMessage = function (data) {
+        var m = data;
+        if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { return; } }
+        if (!m || !m.type) { return; }
+        if (m.type === 'history') { aufHistory(m); return; }
+        if (m.type === 'media') { aufDatei(m); return; }
+        if (m.type === 'ack') {
+            if (m.rid.indexOf(CLIENT) === 0 && !m.ok) { delete PEND[m.o]; toast(m.msg || 'Schalten nicht möglich.'); plane(); }
+            return;
+        }
+        if (m.type === 'state') {
+            S.cfg = m.cfg || {}; S.general = m.general || []; S.source = m.source || null; S.devices = m.devices || []; S.v = m.v || {};
+            PEND = {};
+            aufbau = true;
+        } else if (m.type === 'values') {
+            for (var k in m.v) { S.v[k] = m.v[k]; delete PEND[k]; }
+        } else { return; }
+        if (isNum(m.nowMs)) { S.offset = m.nowMs - Date.now(); S.now = m.nowMs / 1000; }
+        if (isNum(m.tz)) { S.tz = m.tz; }
+        S.last = Date.now();
+        plane();
+    };
+    var geplant = false;
+    function plane() {
+        if (geplant) { return; }
+        geplant = true;
+        requestAnimationFrame(function () { geplant = false; zeichneAlles(); });
+    }
+    function zeichneAlles() {
+        if (aufbau) {
+            aufbau = false;
+            baueKarten();
+            if (POP.open) { if (daten(POP.key)) { bauePopup(); } else { schliesse(); } }
+        }
+        zeichneKopf(); zeichnePlan(); zeichneQuelle(); zeichneGeraete();
+        zeilen.concat(POP.rows).forEach(function (z) { z.neu(); });
+        if (POP.open) { zeichneKennzahlen(); }
+    }
+
+    function rufe(ident, daten) {
+        if (typeof window.requestAction !== 'function') { toast('Bedienung nur in der Symcon-Visualisierung möglich.'); return false; }
+        window.requestAction(ident, JSON.stringify(daten));
+        return true;
+    }
+    function sende(n, v, roh) {
+        PEND[n.o] = { v: v, bis: Date.now() + 8000 };
+        if (!rufe('Set', { rid: CLIENT + '-' + Date.now(), o: n.o, value: roh === undefined ? v : roh })) { delete PEND[n.o]; }
+        plane();
+    }
+
+    // ------------------------------------------------------------------
+    //  Zeilen: ein Eintrag des Optimierers mit passendem Bedienelement
+    // ------------------------------------------------------------------
+    function baueZeile(n, geraet) {
+        var teile = n.label.split(/:\s+/), unter = teile.length > 1 && /^aktiv/i.test(teile[1]) === false;
+        var e = baue('<div class="ev-row' + (unter ? ' unter' : '') + '"><span class="l"></span></div>');
+        setText(e.firstChild, n.label);
+        e.title = n.label;
+        // Kleine Bedienelemente bleiben rechts neben der Beschriftung, die bei Bedarf umbricht
+        if (n.ctl === 'media' || (n.edit && ['switch', 'time', 'duration', 'number'].indexOf(n.ctl) >= 0)) { e.className += ' eng'; }
+        var z = { node: n, el: e, neu: function () {} };
+        var basis = e.className;
+        // Unterpunkte (z. B. "Nachtladen: Ladung") blass, solange der zugehörige Schalter aus ist
+        var schalter = null;
+        if (unter && geraet) {
+            geraet.nodes.forEach(function (x) { if (x.type === 0 && (x.label === teile[0] || x.label.indexOf(teile[0] + ': ') === 0)) { schalter = x; } });
+        }
+        var klasse = function (extra) {
+            setKlasse(e, basis + (extra ? ' ' + extra : '') + (schalter && wert(schalter) === false ? ' blass' : '') + (PEND[n.o] ? ' warten' : ''));
+        };
+
+        if (n.ctl === 'media') {
+            var kn = baue('<button class="ev-knopf">Öffnen ⤢</button>');
+            kn.addEventListener('click', function () { oeffneDatei(n); });
+            e.appendChild(kn);
+            z.neu = function () { klasse(); };
+            return z;
+        }
+        if (!n.edit) {
+            var w = baue('<span class="w"></span>');
+            e.appendChild(w);
+            z.neu = function () { setText(w, txt(format(n))); klasse(); };
+            return z;
+        }
+        if (n.ctl === 'enum') {
+            var seg = baue('<div class="ev-seg" role="group"></div>');
+            seg.setAttribute('aria-label', n.label);
+            var bs = n.opts.map(function (o) {
+                var b = document.createElement('button');
+                b.textContent = o[1];
+                b.addEventListener('click', function () { if (wert(n) !== o[0]) { sende(n, o[0]); } });
+                seg.appendChild(b);
+                return b;
+            });
+            e.appendChild(seg);
+            z.neu = function () {
+                var v = wert(n);
+                bs.forEach(function (b, i) {
+                    var an = n.opts[i][0] === v || (isNum(v) && +n.opts[i][0] === v);
+                    setKlasse(b, (n.role === 'mode' ? modusArt(n.opts[i][1]) : '') + (an ? ' on' : ''));
+                    setAttr(b, 'aria-pressed', an ? 'true' : 'false');
+                });
+                klasse();
+            };
+            return z;
+        }
+        if (n.ctl === 'switch') {
+            var s = baue('<button class="ev-schalter" role="switch"></button>');
+            s.setAttribute('aria-label', n.label);
+            s.addEventListener('click', function () { sende(n, !wert(n)); });
+            e.appendChild(s);
+            z.neu = function () { var an = !!wert(n); setKlasse(s, 'ev-schalter' + (an ? ' on' : '')); setAttr(s, 'aria-checked', an ? 'true' : 'false'); klasse(); };
+            return z;
+        }
+        if (n.ctl === 'slider') { return baueRegler(z, n, e, klasse); }
+
+        // Eingabefelder: Uhrzeit, Datum, Dauer (in Minuten), Zahl, Text
+        var typ = { time: 'time', datetime: 'datetime-local', duration: 'number', number: 'number' }[n.ctl] || 'text';
+        var f = baue('<label class="ev-feld"><input type="' + typ + '"><span></span></label>'), inp = f.firstChild;
+        inp.setAttribute('aria-label', n.label);
+        if (typ === 'number') { inp.min = isNum(n.min) ? (n.ctl === 'duration' ? n.min / 60 : n.min) : ''; if (isNum(n.max)) { inp.max = n.ctl === 'duration' ? n.max / 60 : n.max; } inp.step = 'any'; }
+        setText(f.lastChild, n.ctl === 'duration' ? 'min' : (n.ctl === 'number' ? (n.suf || '').trim() : ''));
+        e.appendChild(f);
+        var soll = function () {
+            var v = wert(n);
+            if (v === null) { return ''; }
+            if (n.ctl === 'time') { return v > 0 ? uhr(D(v)) : ''; }
+            if (n.ctl === 'datetime') { var d = D(v); return v > 0 ? d.toISOString().slice(0, 16) : ''; }
+            if (n.ctl === 'duration') { return String(+(v / 60).toFixed(2)); }
+            return String(v);
+        };
+        inp.addEventListener('change', function () {
+            var t = inp.value;
+            if (t === '' && typ !== 'text') { z.neu(); return; }
+            if (n.ctl === 'time') {
+                // Vorschau: nächster Zeitpunkt mit dieser Uhrzeit, das Modul rechnet ebenso
+                var j = D(nowSec()), hm = t.split(':'), ts = TS(j.getUTCFullYear(), j.getUTCMonth(), j.getUTCDate()) + hm[0] * 3600 + hm[1] * 60;
+                sende(n, ts > nowSec() ? ts : ts + 86400, t);
+            } else if (n.ctl === 'datetime') { sende(n, Date.parse(t + ':00Z') / 1000 - S.tz, t); }
+            else if (typ === 'number') {
+                var v = parseFloat(t) * (n.ctl === 'duration' ? 60 : 1);
+                if (!isNum(v)) { z.neu(); return; }
+                if (isNum(n.min) && isNum(n.max)) { v = clamp(v, n.min, n.max); }
+                sende(n, n.type === 1 ? Math.round(v) : v);
+            } else { sende(n, t); }
+        });
+        inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { inp.blur(); } });
+        inp.addEventListener('blur', function () { setTimeout(z.neu, 0); });
+        z.neu = function () { if (document.activeElement !== inp && inp.value !== soll()) { inp.value = soll(); } klasse(); };
+        return z;
+    }
+
+    function baueRegler(z, n, e, klasse) {
+        var w = baue('<span class="w"></span>'), box = baue('<div class="ev-regler"><button class="ev-pm">−</button><input type="range"><button class="ev-pm">+</button></div>');
+        var inp = box.children[1], zieht = false, warte = null;
+        e.appendChild(w); e.appendChild(box);
+        inp.min = n.min; inp.max = n.max; inp.step = n.step > 0 ? n.step : 'any';
+        inp.setAttribute('aria-label', n.label);
+        box.children[0].setAttribute('aria-label', n.label + ' verringern');
+        box.children[2].setAttribute('aria-label', n.label + ' erhöhen');
+        var st = n.step > 0 ? n.step : (n.max - n.min) / 100;
+        var schritt = Math.max(st, Math.round((n.max - n.min) / 100 / st) * st);
+        var rund = function (v) { v = clamp(v, n.min, n.max); return n.type === 1 ? Math.round(v) : +v.toFixed(4); };
+        var zeige = function () { inp.style.setProperty('--p', ((inp.value - n.min) / (n.max - n.min) * 100).toFixed(2) + '%'); setText(w, txt(format(n))); };
+        inp.addEventListener('input', function () { zieht = true; PEND[n.o] = { v: rund(+inp.value), bis: Date.now() + 60000 }; zeige(); });
+        inp.addEventListener('change', function () { zieht = false; sende(n, rund(+inp.value)); });
+        var tippe = function (r) {
+            var v = rund((isNum(wert(n)) ? wert(n) : n.min) + r * schritt);
+            PEND[n.o] = { v: v, bis: Date.now() + 8000 };
+            z.neu();
+            clearTimeout(warte);
+            warte = setTimeout(function () { sende(n, v); }, 450);
+        };
+        box.children[0].addEventListener('click', function () { tippe(-1); });
+        box.children[2].addEventListener('click', function () { tippe(1); });
+        z.neu = function () {
+            var v = wert(n);
+            if (!zieht && isNum(v)) { inp.value = v; }
+            zeige();
+            klasse('regler');
+        };
+        return z;
+    }
+
+    // ------------------------------------------------------------------
+    //  Karten
+    // ------------------------------------------------------------------
+    function sortiere(nodes) {
+        var rang = { mode: 0, prio: 1, status: 2, opmode: 3, soc: 4, locked: 5, lockedUntil: 6 };
+        return nodes.map(function (n, i) { return [n.role in rang ? rang[n.role] : 10, i, n]; })
+            .sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
+    }
+    function zeilenIn(box, nodes, geraet, ziel) {
+        nodes.forEach(function (n) { var z = baueZeile(n, geraet); box.appendChild(z.el); ziel.push(z); });
+    }
+    function baueKarten() {
+        zeilen = []; karten = {};
+        $('h-title').hidden = !S.cfg.title;
+        setText($('h-title'), S.cfg.title);
+
+        // Geplanter Verbrauch
+        var p = $('k-plan');
+        p.innerHTML = '<div class="ev-h klick" data-key="total" tabindex="0" role="button"><div>Geplanter Verbrauch</div><span class="ev-zoom">⤢</span></div>'
+            + '<div class="ev-label">Vom Optimierer eingeplant</div><div class="ev-big"></div><div class="ev-sbar" style="margin-top:6px"><div></div></div><div class="ev-label" style="margin-top:6px"></div>'
+            + '<div class="ev-hostline"></div><div class="ev-pair"><div><div class="ev-label">Automatisch</div><div class="ev-num"></div></div><div><div class="ev-label">Aktiv</div><div class="ev-num"></div></div><div><div class="ev-label">Inaktiv</div><div class="ev-num"></div></div></div>';
+        var c = p.children;
+        karten.plan = { big: c[2], bar: c[3], fill: c[3].firstChild, von: c[4], host: c[5], num: p.querySelectorAll('.ev-num') };
+
+        // Überschuss/Defizit bzw. verfügbare Leistung, nach der der Optimierer regelt
+        var qk = $('k-src');
+        qk.hidden = !S.source;
+        qk.innerHTML = '<div class="ev-h klick" data-key="source" tabindex="0" role="button"><div></div><span class="ev-zoom">⤢</span></div>'
+            + '<div class="ev-label"></div><div class="ev-big"></div><div class="ev-hostline"></div>';
+        karten.src = { t: qk.children[0].firstChild, lab: qk.children[1], big: qk.children[2], host: qk.children[3] };
+
+        // Allgemein: alles, was zu keinem Gerät gehört
+        var g = $('k-gen'), plan = planNode(), rest = S.general.filter(function (n) { return n !== plan || n.edit; });
+        g.innerHTML = '<div class="ev-h"><div>Allgemein</div></div><div class="ev-rows" style="margin-top:0"></div>';
+        zeilenIn(g.lastChild, rest, null, zeilen);
+        if (!rest.length) { g.lastChild.innerHTML = '<div class="ev-leer">Keine weiteren Werte vorhanden.</div>'; }
+
+        // Geräte
+        var box = $('k-dev');
+        box.innerHTML = '';
+        if (!S.devices.length) {
+            box.innerHTML = '<div class="ev-card"><div class="ev-leer">' + (S.cfg.found ? 'Im Optimierer sind noch keine Geräte eingerichtet. Sobald eines angelegt wird, erscheint es hier.'
+                : 'Keine Instanz „Energieverbrauch Optimierer“ / „Energie Manager“ gefunden. Bitte in der Instanz dieser Kachel auswählen.') + '</div></div>';
+        }
+        S.devices.forEach(function (d) {
+            var k = baue('<section class="ev-card"><div class="ev-h klick" tabindex="0" role="button">' + icon(d) + '<div class="n"></div><b class="ev-pill klein"></b><span class="ev-zoom">⤢</span></div>'
+                + '<div class="ev-dtop"><div><div class="ev-label"></div><div class="ev-mid"></div></div><div class="r"><div></div><div></div></div></div>'
+                + '<div class="ev-sbar"><div></div></div><div class="ev-hostline"></div><div class="ev-rows"></div></section>');
+            var h = k.children[0], t = k.children[1];
+            h.setAttribute('data-key', d.key);
+            setText(h.querySelector('.n'), d.name);
+            h.title = d.name + ' – Verlauf und Details';
+            karten[d.key] = { pill: h.querySelector('.ev-pill'), top: t, lab: t.querySelector('.ev-label'), val: t.querySelector('.ev-mid'), r1: t.lastChild.children[0], r2: t.lastChild.children[1],
+                bar: k.children[2], fill: k.children[2].firstChild, bed: k.children[3] };
+            // Bedingung und gemessener Verbrauch stehen schon oben in der Karte
+            zeilenIn(k.children[4], sortiere(d.nodes.filter(function (n) { return n.role !== 'cond' && n.role !== 'usage'; })), d, zeilen);
+            box.appendChild(k);
+        });
+    }
+    function zeichnePlan() {
+        var k = karten.plan, n = planNode(), s = summe(), v = n ? leistung(n) : null, z = { blue: 0, good: 0, bad: 0 };
+        if (n && !isNum(v)) { v = wert(n); }
+        setZahl(k.big, watt(v));
+        k.bar.hidden = !(s.max > 0 && isNum(v));
+        k.von.hidden = k.bar.hidden;
+        if (!k.bar.hidden) {
+            setCss(k.fill, 'width', (clamp(v / s.max, 0, 1) * 100).toFixed(1) + '%');
+            setCss(k.fill, 'background', GRUEN);
+            setText(k.von, nf(v / s.max * 100, 0) + ' % von ' + txt(watt(s.max)) + ' Maximalleistung');
+        }
+        setText(k.host, 'Aktuelle Leistung aller Geräte ' + txt(watt(s.P)));
+        S.devices.forEach(function (d) { var a = rechne(d).art; if (a in z) { z[a]++; } });
+        setText(k.num[0], z.blue); setText(k.num[1], z.good); setText(k.num[2], z.bad);
+    }
+    function zeichneQuelle() {
+        if (!S.source) { return; }
+        var k = karten.src, q = quelle(), v = S.v[S.source.nodes[0].o];
+        setText(k.t, S.source.mode === 'absolute' ? 'Verfügbare Leistung' : 'Überschuss / Defizit');
+        setText(k.lab, q ? (q.absolut ? 'Für den Optimierer' : (q.P < 0 ? 'Defizit' : 'Überschuss')) : 'Kein Messwert');
+        setZahl(k.big, q ? watt(Math.abs(q.P)) : ['–', '']);
+        setCss(k.big, 'color', !q || q.P === 0 ? '' : (q.P < 0 ? '#1d4ed8' : '#15803d'));
+        setText(k.host, (q && !q.absolut ? (q.P < 0 ? 'Bezug aus dem Netz' : 'Einspeisung ins Netz') + ' · ' : '') + 'Messwert von ' + (v && v[2] > 0 ? uhr(D(v[2])) + ' Uhr' : '–'));
+    }
+    function zeichneGeraete() {
+        S.devices.forEach(function (d) {
+            var k = karten[d.key], r = rechne(d);
+            setPill(k.pill, r.art || 'muted', r.modus);
+            var st = rolle(d, 'status');
+            k.top.hidden = !isNum(r.P) && !st && !isNum(r.soc);
+            setText(k.lab, r.gemessen ? 'Aktueller Verbrauch' : (isNum(r.P) ? 'Sollwert (nicht gemessen)' : (st ? 'Status' : 'Ladestand')));
+            setZahl(k.val, isNum(r.P) ? watt(r.P) : (st ? format(st) : (rolle(d, 'soc') ? format(rolle(d, 'soc')) : ['–', ''])));
+            setText(k.r1, r.gemessen && isNum(r.soll) ? 'Soll ' + txt(watt(r.soll)) : (r.op || (isNum(r.soc) ? 'Ladestand ' + txt(format(rolle(d, 'soc'))) : '')));
+            setText(k.r2, r.last !== null ? nf(r.last * 100, 0) + ' % von ' + txt(watt(d.max)) : '');
+            k.bar.hidden = r.last === null;
+            if (r.last !== null) { setCss(k.fill, 'width', (clamp(r.last, 0, 1) * 100).toFixed(1) + '%'); setCss(k.fill, 'background', r.farbe); }
+            k.bed.hidden = !rolle(d, 'cond');
+            setText(k.bed, 'Bedingung: ' + (r.bed || '–'));
+            setKlasse(k.bed, 'ev-hostline ' + r.lage);
+        });
+    }
+    function zeichneKopf() {
+        var s = summe(), q = quelle(), warn = 0, bad = 0;
+        S.devices.forEach(function (d) { var l = rechne(d).lage; if (l === 'warn') { warn++; } if (l === 'bad') { bad++; } });
+        setText($('h-info'), S.devices.length + (S.devices.length === 1 ? ' Gerät' : ' Geräte') + (isNum(s.P) ? ' · Aktuelle Leistung ' + txt(watt(s.P)) : ''));
+        var live = Date.now() - S.last < 150000, l = $('h-live');
+        if (l.__l !== live) { l.__l = live; l.className = 'ev-pill ' + (live ? 'good' : 'muted'); l.innerHTML = '<span class="ev-live"></span>' + (live ? 'Live' : 'Keine Daten'); }
+        setPill($('h-src'), q ? q.klasse : '', q ? q.kurz + ' ' + txt(watt(Math.abs(q.P))) : '');
+        setPill($('h-warn'), 'warn', warn ? warn + ' × Bedingung nicht erfüllt' : '');
+        setPill($('h-bad'), 'bad', bad ? bad + (bad === 1 ? ' Gerät gestört' : ' Geräte gestört') : '');
+        var d = D(S.now || nowSec());
+        setText($('h-stand'), 'Stand ' + datum(d) + d.getUTCFullYear() + ' ' + uhr(d) + ':' + pad2(d.getUTCSeconds()));
+    }
+
+    // Symbole der Geräte
+    function svgIcon(p) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; }
+    var ICONS = {
+        car: svgIcon('<path d="M4 16.5V12l2-5.2A2 2 0 0 1 7.9 5.5h8.2A2 2 0 0 1 18 6.8l2 5.2v4.5M4 12h16M3.5 16.5h17M5.5 16.5v2M18.5 16.5v2"/><circle cx="7.5" cy="14.3" r=".6"/><circle cx="16.5" cy="14.3" r=".6"/>'),
+        heat: svgIcon('<path d="M12.300 2.800c.4 3.400 5.200 5.400 5.200 10.700a5.500 5.500 0 0 1-11 0c0-2.200 1.100-3.500 2-4.700.4 1.300 1 2 1.800 2.300-.1-3.200.2-6 2-8.300ZM12 19c-1.500 0-2.400-1-2.400-2.300 0-1.500 1.300-2.200 2.400-3.700 1.100 1.500 2.400 2.200 2.400 3.700C14.400 18 13.500 19 12 19Z"/>'),
+        battery: svgIcon('<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21.5 10.5v3M11.8 9l-2.3 3.2h3l-2.3 3"/>'),
+        pump: svgIcon('<circle cx="12" cy="12" r="9"/><path d="M12 12c0-3 1-5 3.2-5.2 1.8 2-.2 4.2-3.2 5.2Zm0 0c2.600 1.500 3.800 3.400 2.900 5.400-2.600.5-3.500-2.300-2.900-5.400Zm0 0c-2.600 1.500-4.900 1.500-6.100-.2.900-2.500 3.800-1.900 6.100.2Z"/>'),
+        plug: svgIcon('<path d="M9 3v5M15 3v5M6.500 8h11v3.500a5.500 5.500 0 0 1-11 0ZM12 17v4"/>')
+    };
+    function icon(d) { return ICONS[d.icon] || ICONS.plug; }
+
+    // ------------------------------------------------------------------
+    //  Popup
+    // ------------------------------------------------------------------
+    var fokus = null;
+    function daten(key) {
+        if (key === 'total') { return { nodes: S.general }; }
+        if (key === 'source') { return S.source; }
+        if (key && key.slice(0, 2) === 'm:') { return S.general.concat.apply(S.general, S.devices.map(function (d) { return d.nodes; })).filter(function (n) { return n.o === key.slice(2); })[0]; }
+        return S.devices.filter(function (d) { return d.key === key; })[0] || null;
+    }
+    document.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (!t.closest) { return; }
+        if (t.closest('[data-close]')) { schliesse(); return; }
+        var k = t.closest('[data-key]');
+        if (k && !POP.open) { oeffne(k.getAttribute('data-key'), k); }
+    });
+    document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' && POP.open) { schliesse(); return; }
+        var a = document.activeElement, k = a && a.getAttribute ? a.getAttribute('data-key') : null;
+        if ((ev.key === 'Enter' || ev.key === ' ') && !POP.open && k) { ev.preventDefault(); oeffne(k, a); }
+    });
+    function oeffne(key, von) {
+        fokus = von || null;
+        POP.open = true; POP.key = key; POP.range = 'day'; POP.offset = 0; POP.data = null;
+        $('pop').hidden = false;
+        $('pop-box').scrollTop = 0;
+        bauePopup();
+        POP.rows.forEach(function (z) { z.neu(); });
+        zeichneKennzahlen();
+        $('pop-box').querySelector('.kc-pop-x').focus({ preventScroll: true });
+        if (key.slice(0, 2) !== 'm:') { fordereVerlauf(); }
+    }
+    function schliesse() {
+        POP.open = false; POP.charts = []; POP.rows = [];
+        $('pop').hidden = true;
+        if (fokus && fokus.isConnected) { fokus.focus({ preventScroll: true }); }
+    }
+    function bauePopup() {
+        var key = POP.key, d = daten(key), titel = d.name || '', sub = '';
+        kz.sig = ''; POP.rows = [];
+        $('pop-ctl').innerHTML = '';
+        if (key.slice(0, 2) === 'm:') { return; }
+        if (key === 'total') { titel = 'Geplanter Verbrauch'; sub = 'Gesamtwerte des Optimierers'; }
+        else if (key === 'source') { titel = d.mode === 'absolute' ? 'Verfügbare Leistung' : 'Überschuss und Defizit'; sub = 'Messwert, nach dem der Optimierer regelt'; }
+        else { sub = { ev: 'Ladepunkt', battery: 'Energiespeicher', consumer: 'Verbraucher' }[d.kind] || 'Gerät des Optimierers'; }
+        setText($('pop-title'), titel);
+        $('pop-sub').innerHTML = esc(sub) + '<span class="nur-gross"> · Maus über ein Diagramm = alle Werte zu diesem Zeitpunkt</span>';
+        var ed = key === 'source' ? [] : sortiere(d.nodes.filter(function (n) { return n.edit || n.ctl === 'media'; }));
+        if (ed.length) {
+            $('pop-ctl').innerHTML = '<div class="kc-psec">Bedienung</div><div class="kc-ctl"></div>';
+            zeilenIn($('pop-ctl').lastChild, ed, key === 'total' ? null : d, POP.rows);
+        }
+    }
+
+    function kennzahlen() {
+        var key = POP.key, d = daten(key), z = [];
+        var add = function (id, label, w, sub, haupt, farbe, text) { z.push({ id: id, label: label, wert: w, sub: sub, haupt: !!haupt, farbe: farbe || '', text: !!text }); };
+        var seit = function (n) { var v = S.v[n.o]; return v && v[2] > 0 ? 'seit ' + datum(D(v[2])) + ' ' + uhr(D(v[2])) : ''; };
+        if (!d || key.slice(0, 2) === 'm:') { return z; }
+        if (key === 'source') {
+            var q = quelle();
+            if (q) { add('q', q.name, watt(Math.abs(q.P)), q.absolut ? 'für den Optimierer' : (q.P < 0 ? 'Bezug aus dem Netz' : 'Einspeisung ins Netz'), true); }
+            return z;
+        }
+        var fertig = [];
+        if (key === 'total') {
+            var p = planNode(), s = summe();
+            if (p) { add('plan', p.label, format(p), 'vom Optimierer eingeplant', true); fertig.push(p); }
+            add('sum', 'Aktuelle Leistung', watt(s.P), 'Summe aller Geräte');
+            if (s.max > 0) { add('max', 'Maximalleistung', watt(s.max), 'Summe aller Geräte'); }
+        } else {
+            var r = rechne(d), u = rolle(d, 'usage'), st = rolle(d, 'status'), c = rolle(d, 'cond');
+            if (u) { add('ist', u.label, format(u), seit(u), true); fertig.push(u); }
+            if (st) { add('soll', u ? 'Sollwert' : st.label, isNum(r.soll) ? watt(r.soll) : format(st), seit(st), !u); fertig.push(st); }
+            if (r.last !== null) { add('l', 'Auslastung', [nf(r.last * 100, 1), '%'], 'von ' + txt(watt(d.max)), false, r.farbe === GRUEN ? '#15803d' : r.farbe); }
+            if (c) { add('c', c.label, [r.bed || '–', ''], seit(c), false, r.lage === 'ok' ? '#166534' : (r.lage === 'bad' ? '#b91c1c' : '#92400e'), r.bed.length > 12); fertig.push(c); }
+        }
+        d.nodes.forEach(function (n) {
+            if (n.edit || n.ctl === 'media' || fertig.indexOf(n) >= 0) { return; }
+            var f = format(n);
+            add('n' + n.o, n.label, f, seit(n), false, '', txt(f).length > 14);
+        });
+        return z;
+    }
+    var kz = { sig: '', refs: {} };
+    function zeichneKennzahlen() {
+        var liste = kennzahlen(), box = $('pop-kz'), sig = POP.key + ':' + liste.map(function (x) { return x.id + (x.text ? 't' : ''); }).join(',');
+        if (sig !== kz.sig) {
+            box.innerHTML = '';
+            kz = { sig: sig, refs: {} };
+            liste.forEach(function (x) {
+                var e = baue('<div class="kc-pv' + (x.haupt ? ' key' : '') + (x.text ? ' text' : '') + '"><span></span><b></b><em></em></div>');
+                box.appendChild(e);
+                kz.refs[x.id] = { l: e.children[0], b: e.children[1], s: e.children[2] };
+            });
+        }
+        liste.forEach(function (x) { var r = kz.refs[x.id]; setText(r.l, x.label); setZahl(r.b, x.wert); setCss(r.b, 'color', x.farbe); setText(r.s, x.sub || '\u00a0'); });
+    }
+
+    // Datei (z. B. Protokoll zu Einschränkungen): anzeigen und herunterladen
+    function oeffneDatei(n) {
+        if (!POP.open) { fokus = document.activeElement; }
+        POP.open = true; POP.key = 'm:' + n.o; POP.charts = []; POP.data = null;
+        $('pop').hidden = false;
+        bauePopup();
+        kz.sig = ''; $('pop-kz').innerHTML = ''; $('pop-rng').innerHTML = '';
+        setText($('pop-title'), n.label);
+        var v = S.v[n.o];
+        setText($('pop-sub'), v && v[2] > 0 ? 'Stand ' + datum(D(v[2])) + D(v[2]).getUTCFullYear() + ' ' + uhr(D(v[2])) : 'Datei des Optimierers');
+        $('pop-sub').__t = null;
+        POP.rid = CLIENT + '-' + Date.now();
+        $('pop-charts').innerHTML = '<div class="kc-na">Datei wird geladen …</div>';
+        rufe('Media', { rid: POP.rid, o: n.o });
+    }
+    function aufDatei(m) {
+        if (!POP.open || m.rid !== POP.rid) { return; }
+        var box = $('pop-charts');
+        if (m.error) { box.innerHTML = '<div class="kc-na">' + esc(m.error) + '</div>'; return; }
+        var roh = atob(m.data), bytes = new Uint8Array(roh.length);
+        for (var i = 0; i < roh.length; i++) { bytes[i] = roh.charCodeAt(i); }
+        var typ = { pdf: 'application/pdf', csv: 'text/csv', json: 'application/json', zip: 'application/zip' }[m.ext] || 'text/plain', text = null;
+        try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); if (/[\u0000-\u0008]/.test(text)) { text = null; } } catch (e) { text = null; }
+        box.innerHTML = '';
+        var a = document.createElement('a');
+        a.className = 'ev-knopf';
+        a.textContent = 'Herunterladen';
+        a.href = URL.createObjectURL(new Blob([bytes], { type: typ }));
+        a.download = $('pop-title').textContent.replace(/[^\wäöüÄÖÜß-]+/g, '_').replace(/_+$/, '') + '.' + m.ext;
+        box.appendChild(a);
+        if (text === null) { box.appendChild(baue('<div class="kc-na">Für diesen Dateityp (.' + esc(m.ext) + ') gibt es keine Vorschau.</div>')); return; }
+        var zl = text.replace(/^\ufeff/, '').split(/\r?\n/).filter(function (x) { return x.trim() !== ''; });
+        var tr = [';', '\t', ','].filter(function (t) { return zl.length > 1 && zl[0].split(t).length > 1 && zl.slice(1, 6).every(function (x) { return x.split(t).length === zl[0].split(t).length; }); })[0];
+        var gekuerzt = zl.length > 501;
+        var feld = function (z) { return z.split(tr).map(function (x) { return x.replace(/^"(.*)"$/, '$1').replace(/""/g, '"'); }); };
+        if (tr) {
+            box.appendChild(baue('<div class="kc-datei"><table class="kc-tab"><thead><tr>' + feld(zl[0]).map(function (x) { return '<th>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>'
+                + zl.slice(1).slice(-500).map(function (z) { return '<tr>' + feld(z).map(function (x) { return '<td>' + esc(x) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>'));
+        } else { box.appendChild(baue('<div class="kc-datei"><pre>' + esc(zl.slice(-500).join('\n')) + '</pre></div>')); }
+        if (gekuerzt) { box.appendChild(baue('<div class="kc-na">Angezeigt werden die letzten 500 Zeilen. Die vollständige Datei gibt es über „Herunterladen“.</div>')); }
+    }
+
+    // ------------------------------------------------------------------
+    //  Verläufe
+    // ------------------------------------------------------------------
+    function zeitraum(range, offset) {
+        var n = D(nowSec()), y = n.getUTCFullYear(), mo = n.getUTCMonth(), d = n.getUTCDate();
+        if (range === 'week') { var dow = (n.getUTCDay() + 6) % 7; return [TS(y, mo, d - dow + 7 * offset), TS(y, mo, d - dow + 7 * (offset + 1))]; }
+        if (range === 'month') { return [TS(y, mo + offset, 1), TS(y, mo + offset + 1, 1)]; }
+        return [TS(y, mo, d + offset), TS(y, mo, d + offset + 1)];
+    }
+    function kw(d) {
+        var t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())), day = t.getUTCDay() || 7;
+        t.setUTCDate(t.getUTCDate() + 4 - day);
+        return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
+    }
+    function zeitraumText(range, offset, from, to) {
+        var a = D(from);
+        if (range === 'week') { var e = D(to - 1); return 'KW ' + kw(a) + ' · ' + datum(a) + '–' + datum(e) + e.getUTCFullYear(); }
+        if (range === 'month') { return MON[a.getUTCMonth()] + ' ' + a.getUTCFullYear(); }
+        var t = WD[a.getUTCDay()] + ' ' + datum(a) + a.getUTCFullYear();
+        return offset === 0 ? 'Heute · ' + t : (offset === -1 ? 'Gestern · ' + t : t);
+    }
+    function zeichneRange(from, to) {
+        $('pop-rng').innerHTML = [['day', 'Tag'], ['week', 'Woche'], ['month', 'Monat']].map(function (r) { return '<button data-range="' + r[0] + '"' + (r[0] === POP.range ? ' class="on"' : '') + '>' + r[1] + '</button>'; }).join('')
+            + '<span class="sep"></span><button class="nav" data-nav="-1" aria-label="Zurück">‹</button><b>' + zeitraumText(POP.range, POP.offset, from, to) + '</b>'
+            + '<button class="nav" data-nav="1" aria-label="Vor"' + (POP.offset >= 0 ? ' disabled' : '') + '>›</button>'
+            + '<em>Daten aus dem Symcon-Archiv · ' + (POP.range === 'day' ? '5-Minuten-Werte, Energie je Stunde' : 'Stundenwerte, Energie je Tag') + '</em>';
+    }
+    $('pop-rng').addEventListener('click', function (ev) {
+        var b = ev.target.closest('button');
+        if (!b || b.disabled) { return; }
+        if (b.getAttribute('data-range')) { POP.range = b.getAttribute('data-range'); POP.offset = 0; }
+        else { POP.offset = Math.min(0, POP.offset + (+b.getAttribute('data-nav'))); }
+        fordereVerlauf();
+    });
+    function fordereVerlauf() {
+        var z = zeitraum(POP.range, POP.offset);
+        zeichneRange(z[0], z[1]);
+        POP.rid = CLIENT + '-' + Date.now();
+        POP.data = null; POP.charts = [];
+        $('pop-charts').innerHTML = '<div class="kc-na">Verlauf wird geladen …</div>';
+        rufe('History', { rid: POP.rid, key: POP.key, range: POP.range, offset: POP.offset });
+    }
+    function aufHistory(m) {
+        if (!POP.open || m.rid !== POP.rid) { return; }
+        POP.data = m;
+        if (m.error) { $('pop-rng').innerHTML = ''; } else { zeichneRange(m.from, m.to); }
+        zeichneVerlauf();
+    }
+    var FARBEN = { usage: BLAU, status: LILA, soc: GRUEN, energy: TUERKIS };
+    function farbe(s, i) { return FARBEN[s.role] || [BLAU, ORANGE, TUERKIS, LILA, '#0891b2'][i % 5]; }
+    function einheit(unit, maxAbs) {
+        if (unit === 'W') { return maxAbs >= 1e6 ? { div: 1e6, unit: 'MW' } : (maxAbs >= 1000 ? { div: 1000, unit: 'kW' } : { div: 1, unit: 'W' }); }
+        return unit === 'kWh' && maxAbs >= 1000 ? { div: 1000, unit: 'MWh' } : { div: 1, unit: unit };
+    }
+    function fw(s, v) { return s.unit === 'W' ? txt(watt(v)) : (s.unit === 'kWh' ? txt(arb(v)) : nf(v, s.dig) + (s.unit ? ' ' + s.unit : '')); }
+
+    function zeichneVerlauf() {
+        var m = POP.data, box = $('pop-charts');
+        if (m.error) { box.innerHTML = '<div class="kc-na">' + esc(m.error) + '</div>'; return; }
+        var html = '', rest = '';
+        m.series.forEach(function (s, i) { var a = abschnitt(s, i, m.range); if (i === 0) { html += a; } else { rest += '<div>' + a + '</div>'; } });
+        box.innerHTML = html + (rest ? '<div class="kc-cols2">' + rest + '</div>' : '');
+        POP.charts = [];
+        m.series.forEach(function (s, i) {
+            var wrap = box.querySelector('[data-chart="' + i + '"]');
+            if (wrap) { POP.charts.push(diagramm(wrap, s, i, m, wrap.clientWidth < 500 ? (i === 0 ? 200 : 170) : (i === 0 ? 240 : 190))); }
+        });
+    }
+    function abschnitt(s, i, range) {
+        var f = farbe(s, i), head = '<div class="kc-psec">' + esc(s.name) + ' <span>', mm, leg;
+        if (!s.points.length) { return head + esc(s.unit) + '</span></div><div class="kc-na">Keine Daten im gewählten Zeitraum.</div>'; }
+        if (s.kind === 'bar') {
+            var sum = 0, mx = -Infinity;
+            s.points.forEach(function (p) { sum += p[1]; mx = Math.max(mx, p[1]); });
+            mm = '<b>Summe ' + fw(s, sum) + '</b><b>Max ' + fw(s, mx) + '</b>';
+            head += einheit(s.unit, mx).unit + ' je ' + (range === 'day' ? 'Stunde' : 'Tag');
+            leg = '<span><i style="background:' + f + '"></i>' + esc(s.name) + '</span>';
+        } else {
+            var mn = Infinity, hi = -Infinity, su = 0;
+            s.points.forEach(function (p) { mn = Math.min(mn, p[2]); hi = Math.max(hi, p[3]); su += p[1]; });
+            mm = '<b>Min ' + esc(fw(s, mn)) + '</b><b>Ø ' + esc(fw(s, su / s.points.length)) + '</b><b>Max ' + esc(fw(s, hi)) + '</b>';
+            head += esc(einheit(s.unit, Math.max(Math.abs(mn), Math.abs(hi))).unit) + ' · Linie = Ø · Fläche = Min bis Max';
+            leg = '<span><i style="background:' + f + '"></i>' + esc(s.name) + '</span><span><i class="band" style="background:' + f + '"></i>Min–Max</span>';
+        }
+        return head + '</span><div class="mm">' + mm + '</div></div><div class="kc-plegend">' + leg + '</div><div class="kc-chart" data-chart="' + i + '"></div>';
+    }
+    function skala(min, max, count) {
+        if (min === max) { max += 1; }
+        var raw = (max - min) / count, mag = Math.pow(10, Math.floor(Math.log10(raw))), norm = raw / mag;
+        var step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag, lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step, ticks = [];
+        for (var v = lo; v <= hi + step / 2; v += step) { ticks.push(+v.toFixed(10)); }
+        return { lo: lo, hi: hi, ticks: ticks, dec: step < 1 ? Math.ceil(-Math.log10(step)) : 0 };
+    }
+    function diagramm(wrap, s, idx, m, H) {
+        var f = farbe(s, idx), W = Math.max(200, wrap.clientWidth), schmal = W < 500;
+        var L = schmal ? 38 : 50, R = schmal ? 16 : 24, T = 22, B = 26, pw = W - L - R, ph = H - T - B;
+        var bar = s.kind === 'bar', per = m.range === 'day' ? (bar ? 3600 : 300) : (bar ? 86400 : 3600), lo = Infinity, hi = -Infinity;
+        s.points.forEach(function (p) { lo = Math.min(lo, bar ? p[1] : p[2]); hi = Math.max(hi, bar ? p[1] : p[3]); });
+        var e = einheit(s.unit, Math.max(Math.abs(lo), Math.abs(hi)));
+        lo /= e.div; hi /= e.div;
+        if (/°/.test(s.unit)) { var pad = (hi - lo) * 0.1 || 1; lo -= pad; hi += pad; } else { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+        var sc = skala(lo, hi, Math.max(2, Math.round(ph / 50)));
+        var X = function (ts) { return L + (ts - m.from) / (m.to - m.from) * pw; }, Y = function (v) { return T + (sc.hi - v) / (sc.hi - sc.lo) * ph; };
+        var h = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(s.name) + '">';
+        sc.ticks.forEach(function (v) {
+            h += '<line x1="' + L + '" y1="' + Y(v).toFixed(1) + '" x2="' + (W - R) + '" y2="' + Y(v).toFixed(1) + '" stroke="' + (v === 0 ? '#cbd5e1' : '#eef2f6') + '"/><text x="' + (L - 8) + '" y="' + (Y(v) + 4).toFixed(1) + '" text-anchor="end">' + nf(v, sc.dec) + '</text>';
+        });
+        var a = D(m.from), y = a.getUTCFullYear(), mo = a.getUTCMonth(), dd = a.getUTCDate();
+        var xt = function (ts, label, bold) { h += '<text x="' + X(ts).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle"' + (bold ? ' font-weight="600"' : '') + '>' + label + '</text>'; };
+        var vl = function (ts) { h += '<line x1="' + X(ts).toFixed(1) + '" x2="' + X(ts).toFixed(1) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="#f1f5f9"/>'; };
+        if (m.range === 'day') {
+            var hs = pw / 24 >= 26 ? 2 : (pw / 24 >= 14 ? 4 : 6);
+            for (var hr = 0; hr <= 24; hr += hs) { var ts = TS(y, mo, dd, hr); vl(ts); xt(ts, pad2(hr) + ':00'); }
+        } else {
+            var tage = Math.round((m.to - m.from) / 86400), ds = m.range === 'week' ? 1 : (pw / tage >= 40 ? 1 : (pw / tage >= 20 ? 2 : 5));
+            for (var i = 0; i < tage; i++) {
+                var t0 = TS(y, mo, dd + i), t1 = TS(y, mo, dd + i + 1), d0 = D(t0);
+                vl(t0);
+                if (m.range === 'week') { xt((t0 + t1) / 2, WD[d0.getUTCDay()] + (schmal ? '' : ' ' + datum(d0)), d0.getUTCDay() === 0); }
+                else if ((d0.getUTCDate() - 1) % ds === 0) { xt((t0 + t1) / 2, datum(d0)); }
+            }
+        }
+        if (bar) {
+            var bw = Math.max(1, (X(m.from + per) - X(m.from)) * 0.68);
+            s.points.forEach(function (p) {
+                var v = p[1] / e.div;
+                h += '<rect x="' + (X(p[0] + per / 2) - bw / 2).toFixed(1) + '" y="' + Math.min(Y(v), Y(0)).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(v === 0 ? 0 : 1, Math.abs(Y(v) - Y(0))).toFixed(1) + '" rx="' + Math.min(3, bw / 2).toFixed(1) + '" fill="' + f + '" fill-opacity=".85"/>';
+            });
+        } else {
+            var segs = [], cur = [];
+            s.points.forEach(function (p, i) { if (i > 0 && p[0] - s.points[i - 1][0] > per * 2.5) { segs.push(cur); cur = []; } cur.push(p); });
+            segs.push(cur);
+            segs.forEach(function (sg) {
+                var band = sg.map(function (p) { return X(p[0]).toFixed(1) + ',' + Y(p[3] / e.div).toFixed(1); });
+                for (var k = sg.length - 1; k >= 0; k--) { band.push(X(sg[k][0]).toFixed(1) + ',' + Y(sg[k][2] / e.div).toFixed(1)); }
+                h += '<polygon points="' + band.join(' ') + '" fill="' + f + '" fill-opacity=".14"/><polyline points="' + sg.map(function (p) { return X(p[0]).toFixed(1) + ',' + Y(p[1] / e.div).toFixed(1); }).join(' ') + '" fill="none" stroke="' + f + '" stroke-width="2" stroke-linejoin="round"/>';
+            });
+        }
+        wrap.innerHTML = h + '<text x="' + (L - 8) + '" y="12" text-anchor="end">' + esc(e.unit) + '</text></svg><div class="kc-vline" style="top:' + T + 'px;height:' + ph + 'px"></div><div class="kc-tip"></div>';
+        var c = { wrap: wrap, s: s, m: m, X: X, L: L, pw: pw, per: per, bar: bar, farbe: f };
+        wrap.onmousemove = function (ev) { hover(c, ev); };
+        wrap.addEventListener('touchstart', function (ev) { hover(c, ev); }, { passive: true });
+        wrap.addEventListener('touchmove', function (ev) { hover(c, ev); }, { passive: true });
+        wrap.addEventListener('touchend', function () { setTimeout(hoverWeg, 2500); }, { passive: true });
+        wrap.onmouseleave = hoverWeg;
+        return c;
+    }
+    function wertBei(c, ts) {
+        var best = null, bd = Infinity;
+        for (var i = 0; i < c.s.points.length; i++) {
+            var p = c.s.points[i];
+            if (c.bar) { if (p[0] <= ts && ts < p[0] + c.per) { return p; } continue; }
+            var d = Math.abs(p[0] - ts);
+            if (d < bd) { bd = d; best = p; }
+        }
+        return best && bd <= c.per * 1.5 ? best : null;
+    }
+    function hover(c, ev) {
+        var r = c.wrap.getBoundingClientRect(), x = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
+        if (x < c.L || x > c.L + c.pw) { hoverWeg(); return; }
+        var ts = c.m.from + (x - c.L) / c.pw * (c.m.to - c.m.from), zl = '';
+        POP.charts.forEach(function (o) {
+            var v = o.wrap.querySelector('.kc-vline'), p = wertBei(o, ts);
+            v.style.left = o.X(ts).toFixed(1) + 'px'; v.style.display = 'block';
+            zl += '<div><span><i style="background:' + o.farbe + '"></i>' + esc(o.s.name) + '</span><b>' + (p ? esc(o.bar ? fw(o.s, p[1]) : 'Ø ' + fw(o.s, p[1]) + ' · max ' + fw(o.s, p[3])) : '–') + '</b></div>';
+            if (o !== c) { o.wrap.querySelector('.kc-tip').style.display = 'none'; }
+        });
+        var pA = wertBei(c, ts), t0 = pA ? pA[0] : ts, d = D(t0), tag = WD[d.getUTCDay()] + ' ' + datum(d), tip = c.wrap.querySelector('.kc-tip');
+        tip.innerHTML = '<h4>' + (c.per === 86400 ? tag + d.getUTCFullYear() : tag + ' · ' + uhr(d) + '–' + uhr(D(t0 + c.per))) + '</h4>' + zl;
+        tip.style.display = 'block';
+        var left = x + 14;
+        if (left + tip.offsetWidth > r.width) { left = Math.max(0, x - 14 - tip.offsetWidth); }
+        tip.style.left = left + 'px';
+    }
+    function hoverWeg() {
+        POP.charts.forEach(function (o) { o.wrap.querySelector('.kc-vline').style.display = 'none'; o.wrap.querySelector('.kc-tip').style.display = 'none'; });
+    }
+
+    // ------------------------------------------------------------------
+    //  Größenänderung und Takt
+    // ------------------------------------------------------------------
+    var rsT = null, breite = 0;
+    function groesse() {
+        plane();
+        clearTimeout(rsT);
+        rsT = setTimeout(function () { var b = window.innerWidth; if (b !== breite && POP.open && POP.data && !POP.data.error) { zeichneVerlauf(); } breite = b; }, 150);
+    }
+    if (window.ResizeObserver) { var ro = new ResizeObserver(groesse); ro.observe($('ev')); }
+    window.addEventListener('resize', groesse);
+    setInterval(function () {
+        // Hat Symcon einen bedienten Wert nicht übernommen, wieder den echten Stand zeigen
+        var weg = false;
+        for (var k in PEND) { if (PEND[k].bis < Date.now()) { delete PEND[k]; weg = true; } }
+        if (weg) { plane(); } else if (karten.plan) { zeichneKopf(); }
+    }, 1000);
+})();
+</script>

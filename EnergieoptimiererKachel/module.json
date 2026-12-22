@@ -1,0 +1,16 @@
+{
+    "id": "{76ECC944-B702-4030-954A-29328906DD85}",
+    "name": "EnergieoptimiererKachel",
+    "type": 3,
+    "vendor": "",
+    "aliases": [
+        "Energieoptimierer Kachel",
+        "Energieverbrauch Optimierer Kachel",
+        "Energie Manager Kachel"
+    ],
+    "url": "",
+    "parentRequirements": [],
+    "childRequirements": [],
+    "implemented": [],
+    "prefix": "EOK"
+}
