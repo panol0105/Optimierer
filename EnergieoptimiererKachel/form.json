@@ -240,12 +240,82 @@
                             }
                         },
                         {
+                            "caption": "Wallbox-Instanz (0 = automatisch)",
+                            "name": "Wallbox",
+                            "width": "260px",
+                            "add": 0,
+                            "edit": {
+                                "type": "SelectObject"
+                            }
+                        },
+                        {
                             "caption": "Ausblenden",
                             "name": "Hide",
                             "width": "110px",
                             "add": false,
                             "edit": {
                                 "type": "CheckBox"
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Wallboxen",
+            "items": [
+                {
+                    "type": "CheckBox",
+                    "name": "ShowWallbox",
+                    "caption": "Werte der Wallbox selbst anzeigen (Auto angeschlossen, tatsächliche Ladeleistung, Phasen, Ladevorgang)"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Die Wallbox wird automatisch gefunden: Es ist das Objekt, unter dem die vom Optimierer geschaltete Variable liegt. Abweichungen unter „Geräte anpassen“ eintragen."
+                },
+                {
+                    "type": "List",
+                    "name": "PlugStates",
+                    "caption": "Statustexte zuordnen (nur nötig, wenn unten „Deutung der Wallbox-Status“ nicht stimmt)",
+                    "rowCount": 4,
+                    "add": true,
+                    "delete": true,
+                    "columns": [
+                        {
+                            "caption": "Statustext genau wie in Symcon",
+                            "name": "Text",
+                            "width": "auto",
+                            "add": "",
+                            "edit": {
+                                "type": "ValidationTextBox"
+                            }
+                        },
+                        {
+                            "caption": "Bedeutung",
+                            "name": "State",
+                            "width": "260px",
+                            "add": "plugged",
+                            "edit": {
+                                "type": "Select",
+                                "options": [
+                                    {
+                                        "caption": "Kein Auto angeschlossen",
+                                        "value": "free"
+                                    },
+                                    {
+                                        "caption": "Auto angeschlossen",
+                                        "value": "plugged"
+                                    },
+                                    {
+                                        "caption": "Auto lädt",
+                                        "value": "charging"
+                                    },
+                                    {
+                                        "caption": "Störung",
+                                        "value": "fault"
+                                    }
+                                ]
                             }
                         }
                     ]
@@ -339,6 +409,32 @@
                     "caption": "Objekt-ID",
                     "name": "Object",
                     "width": "100px"
+                }
+            ],
+            "values": []
+        },
+        {
+            "type": "List",
+            "name": "DetectedStates",
+            "caption": "Deutung der Wallbox-Status",
+            "rowCount": 8,
+            "add": false,
+            "delete": false,
+            "columns": [
+                {
+                    "caption": "Gerät",
+                    "name": "Device",
+                    "width": "260px"
+                },
+                {
+                    "caption": "Statustext der Wallbox",
+                    "name": "Text",
+                    "width": "auto"
+                },
+                {
+                    "caption": "Anzeige in der Kachel",
+                    "name": "State",
+                    "width": "320px"
                 }
             ],
             "values": []

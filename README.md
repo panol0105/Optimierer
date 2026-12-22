@@ -32,13 +32,30 @@ Es gibt keine feste Geräteliste. Das Modul liest alles, was unter der Optimiere
 Neue, umbenannte oder gelöschte Einträge werden sofort übernommen, spätestens nach 60 Sekunden.
 Was im Objektbaum versteckt ist, bleibt auch in der Kachel ausgeblendet (im Formular umschaltbar).
 
+## Wallboxen
+
+Bei Ladepunkten zeigt die Kachel zusätzlich die Werte der Wallbox selbst:
+
+- **Karte „Ladepunkte“:** Überblick aller Wallboxen mit Zustand (Frei, Angeschlossen, Lädt, Störung) und tatsächlicher Leistung
+- **Gerätekarte:** Auto angeschlossen ja/nein, tatsächliche Ladeleistung neben dem Sollwert, Strom und Spannung je Phase,
+  Energie, Ladezeit und mittlere Leistung des Ladevorgangs, letzter Ladeabbruch
+- **Popup:** alle Werte der Wallbox-Instanz und der Verlauf der gemessenen Leistung
+
+Die Wallbox wird automatisch gefunden: Es ist die Instanz, unter der die vom Optimierer geschaltete Variable liegt.
+Falls das nicht passt, unter **Geräte anpassen** die Wallbox-Instanz eintragen. Die Werte werden nur angezeigt, nicht geschaltet.
+
+„Lädt“ gilt ab 100 W gemessener Leistung. Ob ein Auto angeschlossen ist, liest das Modul aus dem Statustext der Wallbox.
+Das Formular zeigt unten unter **Deutung der Wallbox-Status**, wie jeder Text verstanden wird; Abweichungen unter **Wallboxen** zuordnen.
+Unklare Texte zeigt die Kachel unverändert an. Ohne Auto stehen die Ladewerte unter „Letzter Ladevorgang“.
+
 ## Eigene Erweiterungen (Formular)
 
 | Bereich | Zweck |
 |---|---|
-| Zusätzliche Variablen | beliebige Variable in „Allgemein“, bei einem Gerät oder als neue Gerätekarte; z. B. die gemessene Ladeleistung als „Aktueller Verbrauch“ |
+| Zusätzliche Variablen | beliebige Variable in „Allgemein“, bei einem Gerät oder als neue Gerätekarte; z. B. ein eigener Leistungsmesser als „Aktueller Verbrauch“ |
 | Geräte anpassen | Anzeigename, Symbol, Maximalleistung, ausblenden |
 | Überschuss / verfügbare Leistung | automatisch aus dem Optimierer, eigene Variable oder aus |
+| Wallboxen | Wallbox-Werte ein/aus, Statustexte zuordnen |
 | Bedienung erlauben | aus = reine Anzeige |
 
 Unten im Formular steht unter **Erkannte Geräte und Variablen**, was eingelesen wurde.

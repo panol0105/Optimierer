@@ -84,6 +84,10 @@ class EnergieoptimiererKachel extends IPSModule
         $this->RegisterPropertyString('Extras', '[]');
         $this->RegisterPropertyString('Devices', '[]');
 
+        // Wallboxen: Werte der Wallbox-Instanz neben denen des Optimierers zeigen
+        $this->RegisterPropertyBoolean('ShowWallbox', true);
+        $this->RegisterPropertyString('PlugStates', '[]');
+
         // Darstellung
         $this->RegisterPropertyString('Title', 'Energieverbrauch Optimierer');
         $this->RegisterPropertyBoolean('ShowTitle', false);
@@ -241,6 +245,31 @@ class EnergieoptimiererKachel extends IPSModule
             }
         }
         unset($action);
+
+        // Statuswerte der Wallboxen und wie die Kachel sie deutet
+        $names = ['free' => 'Kein Auto angeschlossen', 'plugged' => 'Auto angeschlossen', 'charging' => 'Auto lädt', 'fault' => 'Störung', '' => 'unklar – Originaltext wird angezeigt'];
+        $states = [];
+        foreach ($structure['devices'] as $device) {
+            foreach ($device['wb'] as $node) {
+                if ($node['role'] !== 'wbStatus') {
+                    continue;
+                }
+                $texts = array_column($node['opts'], 1);
+                if (count($texts) === 0) {
+                    $texts = [(string) @GetValueFormatted($node['id'])];
+                }
+                foreach ($texts as $text) {
+                    $states[] = ['Device' => $device['name'], 'Text' => $text, 'State' => $names[$this->PlugClass((string) $text)] ?? ''];
+                }
+            }
+        }
+        foreach ($form['actions'] as &$action) {
+            if (($action['name'] ?? '') === 'DetectedStates') {
+                $action['values'] = $states;
+                $action['visible'] = count($states) > 0;
+            }
+        }
+        unset($action);
         return json_encode($form);
     }
 
@@ -390,6 +419,9 @@ class EnergieoptimiererKachel extends IPSModule
         foreach ($this->ReadList('Extras') as $row) {
             $own[] = (int) ($row['VariableID'] ?? 0);
         }
+        foreach ($this->ReadList('Devices') as $row) {
+            $own[] = (int) ($row['Wallbox'] ?? 0);
+        }
         foreach (array_unique($own) as $id) {
             if ($id > 0 && IPS_ObjectExists($id)) {
                 $this->RegisterReference($id);
@@ -410,6 +442,9 @@ class EnergieoptimiererKachel extends IPSModule
         foreach ($structure['devices'] as $device) {
             foreach ($device['nodes'] as $node) {
                 $result[] = [$device['name'], $node];
+            }
+            foreach ($device['wb'] ?? [] as $node) {
+                $result[] = [$device['name'] . ' · Wallbox', $node];
             }
         }
         return $result;
@@ -463,6 +498,7 @@ class EnergieoptimiererKachel extends IPSModule
                 }
             }
             $this->SetPowerFactors($device);
+            $this->AttachWallbox($device, (int) ($row['Wallbox'] ?? 0), $structure);
             $devices[] = $device;
         }
         $structure['devices'] = $devices;
@@ -728,6 +764,157 @@ class EnergieoptimiererKachel extends IPSModule
             }
         }
         unset($node);
+    }
+
+    /**
+     * Werte der Wallbox selbst ergänzen. Die Wallbox ist das Objekt, unter dem die vom Optimierer
+     * geschaltete (oder gemessene) Variable liegt; im Formular lässt sie sich auch fest vorgeben.
+     * Alle Werte werden nur angezeigt: Schalten bleibt Sache des Optimierers.
+     */
+    private function AttachWallbox(array &$device, int $manual, array &$structure): void
+    {
+        $device['wb'] = [];
+        if (!$this->ReadPropertyBoolean('ShowWallbox') || ($manual <= 0 && $device['kind'] !== 'ev' && $device['icon'] !== 'car')) {
+            return;
+        }
+        $used = [];
+        $parents = [];
+        foreach ($device['nodes'] as $node) {
+            $used[] = $node['id'];
+            if (in_array($node['role'], ['status', 'usage'], true)) {
+                $parents[] = IPS_GetParent($node['id']);
+            }
+        }
+        foreach ($manual > 0 ? [$manual] : array_unique($parents) as $parentID) {
+            if ($parentID <= 0 || $parentID === $structure['optimizer'] || !IPS_ObjectExists($parentID)) {
+                continue;
+            }
+            $nodes = $this->ReadWallbox($parentID, $used);
+            $roles = array_filter(array_column($nodes, 'role'));
+            // Ohne Status, Leistung oder Strom ist es keine Wallbox, sondern z. B. nur eine Kategorie
+            if (count(array_intersect($roles, ['wbStatus', 'wbPower', 'wbI1'])) === 0) {
+                continue;
+            }
+            $device['wb'] = $nodes;
+            $structure['containers'][] = $parentID;
+            return;
+        }
+    }
+
+    private function ReadWallbox(int $parentID, array $used): array
+    {
+        $children = [];
+        foreach (IPS_GetChildrenIDs($parentID) as $id) {
+            $object = IPS_GetObject($id);
+            if (in_array($object['ObjectType'], [self::OT_VARIABLE, self::OT_LINK], true)
+                && (!$object['ObjectIsHidden'] || $this->ReadPropertyBoolean('ShowHidden'))) {
+                $children[] = [$object['ObjectPosition'], $id, $object['ObjectType']];
+            }
+        }
+        sort($children);
+        $nodes = [];
+        $taken = [];
+        foreach ($children as [, $id, $type]) {
+            $target = $type === self::OT_LINK ? (int) IPS_GetLink($id)['TargetID'] : $id;
+            if (in_array($target, $used, true) || !IPS_VariableExists($target)) {
+                continue;
+            }
+            $name = trim(IPS_GetName($id));
+            $node = $this->BuildNode('w' . $id, $target, $name, true);
+            if ($node === null) {
+                continue;
+            }
+            // Einheit steht bei manchen Geräten nur im Namen, z. B. "aktuelle Leistung (kW)"
+            if (preg_match('/^(.*\S)\s*\((k?Wh?|MW|A|V)\)$/u', $name, $match)) {
+                $node['label'] = $match[1];
+                if (trim($node['suf']) === '') {
+                    $node['suf'] = ' ' . $match[2];
+                }
+            }
+            $role = self::WallboxRole($name, $node);
+            if ($role !== '' && !isset($taken[$role])) {
+                $taken[$role] = true;
+                $node['role'] = $role;
+                if ($role === 'wbPower') {
+                    $node['pf'] = self::WattFactor($node['suf']) ?? 1.0;
+                }
+            }
+            $nodes[] = $node;
+        }
+        // Wichtiges zuerst, unbekannte Werte in der Reihenfolge des Objektbaums dahinter
+        $order = array_flip(['wbStatus', 'wbPower', 'wbI1', 'wbI2', 'wbI3', 'wbU1', 'wbU2', 'wbU3', 'wbEnergy', 'wbTime', 'wbSession', 'wbLimit', 'wbEnd']);
+        usort($nodes, function ($a, $b) use ($order)
+        {
+            return ($order[$a['role']] ?? 99) <=> ($order[$b['role']] ?? 99);
+        });
+        return $nodes;
+    }
+
+    /** Bedeutung einer Wallbox-Variable am Namen erkennen; Unbekanntes erscheint als weiterer Wert */
+    private static function WallboxRole(string $name, array $node): string
+    {
+        $name = mb_strtolower($name);
+        $number = in_array($node['type'], [1, 2], true);
+        $unit = trim($node['suf']);
+        $target = preg_match('/soll|vorgabe|max|min\b|limit|grenze|setpoint|target/u', $name) === 1;
+        if (preg_match('/abbruch|stop ?reason|beendigungsgrund/u', $name)) {
+            return 'wbEnd';
+        }
+        if (preg_match('/befehl|command/u', $name)) {
+            return '';
+        }
+        if ($node['type'] !== 2 && preg_match('/^(lade)?(status|zustand)|(lade|wallbox|charg\w*|station|plug|stecker)[ _-]?(status|zustand|state)$/u', $name)) {
+            return 'wbStatus';
+        }
+        if (!$number) {
+            return '';
+        }
+        if (preg_match('/^(strom|spannung|current|voltage)\b.*?l?\s?([123])\b/u', $name, $match) && !$target) {
+            return (in_array($match[1], ['strom', 'current'], true) ? 'wbI' : 'wbU') . $match[2];
+        }
+        if (!$target && self::WattFactor($unit) !== null && preg_match('/leistung|power/u', $name)) {
+            return 'wbPower';
+        }
+        if (in_array($unit, ['Wh', 'kWh'], true) && !preg_match('/gesamt|total|zähler|meter/u', $name)) {
+            return 'wbEnergy';
+        }
+        if (preg_match('/^ladezeit|^ladedauer|charging ?time/u', $name)) {
+            return 'wbTime';
+        }
+        if (preg_match('/sitzung|session/u', $name)) {
+            return 'wbSession';
+        }
+        if ($unit === 'A' && preg_match('/ladestrom|charging ?current/u', $name)) {
+            return 'wbLimit';
+        }
+        return '';
+    }
+
+    /**
+     * Statustext der Wallbox deuten: free (kein Auto), plugged (angeschlossen), charging (lädt), fault oder
+     * '' (unklar, dann zeigt die Kachel den Originaltext). Eigene Zuordnungen aus dem Formular haben Vorrang.
+     */
+    private function PlugClass(string $text): string
+    {
+        $text = mb_strtolower(trim($text));
+        foreach ($this->ReadList('PlugStates') as $row) {
+            if ($text !== '' && mb_strtolower(trim((string) ($row['Text'] ?? ''))) === $text) {
+                return (string) ($row['State'] ?? '');
+            }
+        }
+        $patterns = [
+            'fault'    => '/fehler|error|fault|störung|gestört|defekt|nicht verfügbar|unavailable|außer betrieb|offline/u',
+            'free'     => '/nicht (verbunden|angeschlossen|eingesteckt|gesteckt)|kein (ev|auto|fahrzeug|e-fahrzeug)|not connected|unplugged|disconnected|getrennt|verfügbar|available|\bfrei\b|^(ladepunkt |ladestation |wallbox |station )?bereit$|^idle$/u',
+            'plugged'  => '/beendet|pausiert|pause|unterbrochen|angehalten|abgeschlossen|warte|gestoppt|suspended|finish|complete|(lädt|laden|charging) (nicht|not)|not charging|nicht (am )?laden/u',
+            'charging' => '/\blädt\b|\bladen\b(?<!zum laden)|ladevorgang|ladung (aktiv|läuft)|\bcharging\b/u',
+            'plugged2' => '/verbunden|angeschlossen|eingesteckt|gesteckt|connected|plugged/u'
+        ];
+        foreach ($patterns as $class => $pattern) {
+            if (preg_match($pattern, $text)) {
+                return rtrim($class, '2');
+            }
+        }
+        return '';
     }
 
     private static function WattFactor(string $suffix): ?float
@@ -1076,6 +1263,9 @@ class EnergieoptimiererKachel extends IPSModule
                 $text = is_bool($value) ? ($value ? 'Ein' : 'Aus') : (string) $value;
             }
             $values[$node['o']] = [$value, $text, (int) IPS_GetVariable($id)['VariableChanged']];
+            if ($node['role'] === 'wbStatus') {
+                $values[$node['o']][] = $this->PlugClass($text);
+            }
         }
         return $values;
     }
@@ -1244,7 +1434,7 @@ class EnergieoptimiererKachel extends IPSModule
         } else {
             foreach ($structure['devices'] as $device) {
                 if ($device['key'] === $key) {
-                    $nodes = $device['nodes'];
+                    $nodes = array_merge($device['nodes'], $device['wb'] ?? []);
                 }
             }
         }
@@ -1252,7 +1442,7 @@ class EnergieoptimiererKachel extends IPSModule
         {
             return !empty($node['log']) && IPS_VariableExists($node['id']);
         }));
-        $order = ['usage' => 0, 'status' => 1, 'soc' => 2];
+        $order = ['usage' => 0, 'wbPower' => 1, 'status' => 2, 'soc' => 3];
         usort($nodes, function ($a, $b) use ($order)
         {
             return ($order[$a['role']] ?? 9) <=> ($order[$b['role']] ?? 9);
@@ -1270,10 +1460,10 @@ class EnergieoptimiererKachel extends IPSModule
                 'points' => $this->LinePoints($archiveID, $node['id'], (float) $factor, $range, $from, $queryTo)
             ];
             // Energie des Geräts aus der gemessenen bzw. geschalteten Leistung
-            if ($isPower && !$energy && in_array($node['role'], ['usage', 'status'], true)) {
+            if ($isPower && !$energy && in_array($node['role'], ['usage', 'wbPower', 'status'], true)) {
                 $energy = true;
                 $response['series'][] = [
-                    'name' => $node['role'] === 'usage' ? 'Energie' : 'Energie (aus Sollwert)', 'role' => 'energy', 'kind' => 'bar', 'unit' => 'kWh', 'dig' => 2,
+                    'name' => $node['role'] !== 'status' ? 'Energie' : 'Energie (aus Sollwert)', 'role' => 'energy', 'kind' => 'bar', 'unit' => 'kWh', 'dig' => 2,
                     'points' => $this->EnergyPoints($archiveID, $node['id'], (float) $factor, $range, $from, $queryTo)
                 ];
             }
