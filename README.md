@@ -45,8 +45,29 @@ Die Wallbox wird automatisch gefunden: Es ist die Instanz, unter der die vom Opt
 Falls das nicht passt, unter **Geräte anpassen** die Wallbox-Instanz eintragen. Die Werte werden nur angezeigt, nicht geschaltet.
 
 „Lädt“ gilt ab 100 W gemessener Leistung. Ob ein Auto angeschlossen ist, liest das Modul aus dem Statustext der Wallbox.
-Das Formular zeigt unten unter **Deutung der Wallbox-Status**, wie jeder Text verstanden wird; Abweichungen unter **Wallboxen** zuordnen.
+Das Formular zeigt unten unter **Deutung der Wallbox-Status**, wie jeder Text verstanden wird; Abweichungen unter **Wallbox und Heizstab** zuordnen.
 Unklare Texte zeigt die Kachel unverändert an. Ohne Auto stehen die Ladewerte unter „Letzter Ladevorgang“.
+
+## Ladehistorie
+
+„Ladehistorie“ in der Karte „Ladepunkte“ zeigt alle Wallboxen, der Knopf in der Gerätekarte nur diese eine:
+Stunde, Tag, Woche, Monat und Jahr mit Energie je Abschnitt, Liste der Ladevorgänge und CSV-Export.
+
+- Grundlage ist die **archivierte gemessene Leistung** der Wallbox. Die Historie reicht deshalb so weit zurück wie das Archiv.
+- Ein Ladevorgang beginnt ab 100 W. Pausen bis 30 Minuten zählen zum selben Vorgang (im Formular einstellbar).
+- Ist zusätzlich „Status Ladestation“ archiviert, beginnt ein neuer Vorgang erst, wenn das Auto abgesteckt war.
+- Woche und Monat zählen jeden Vorgang einmal, und zwar bei seinem Beginn. Im Jahr gibt es nur Monatswerte.
+- Die Energie ist aus der Leistung berechnet und kann leicht vom Zähler der Wallbox abweichen. Für eine Abrechnung ist sie nicht gedacht.
+
+## Heizstab
+
+- **Karte:** Zustand (heizt, heizt nicht, reagiert nicht), Temperaturen, Stufe, Zählerstand, Diagnose sowie Energie
+  dieser Stunde, heute, dieser Woche und dieses Monats
+- **Historie:** Stunde, Tag, Woche, Monat und Jahr mit Energie, Laufzeit, Heizvorgängen, Leistung, Boilertemperatur und Stufe
+
+Die Werte kommen aus dem Ordner, in dem die Variablen des Heizstabs liegen (Name enthält z. B. „Heizstab“).
+Neue Variablen in diesem Ordner erscheinen automatisch. „Heizt“ gilt ab 30 W gemessener Leistung.
+Die Energieübersicht wird alle fünf Minuten neu berechnet.
 
 ## Eigene Erweiterungen (Formular)
 
@@ -55,7 +76,7 @@ Unklare Texte zeigt die Kachel unverändert an. Ohne Auto stehen die Ladewerte u
 | Zusätzliche Variablen | beliebige Variable in „Allgemein“, bei einem Gerät oder als neue Gerätekarte; z. B. ein eigener Leistungsmesser als „Aktueller Verbrauch“ |
 | Geräte anpassen | Anzeigename, Symbol, Maximalleistung, ausblenden |
 | Überschuss / verfügbare Leistung | automatisch aus dem Optimierer, eigene Variable oder aus |
-| Wallboxen | Wallbox-Werte ein/aus, Statustexte zuordnen |
+| Wallbox und Heizstab | Gerätewerte ein/aus, Pausenlänge der Ladehistorie, Statustexte zuordnen |
 | Bedienung erlauben | aus = reine Anzeige |
 
 Unten im Formular steht unter **Erkannte Geräte und Variablen**, was eingelesen wurde.

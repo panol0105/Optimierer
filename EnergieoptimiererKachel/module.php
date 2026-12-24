@@ -30,6 +30,12 @@ class EnergieoptimiererKachel extends IPSModule
     private const AGG_HOUR = 0;
     private const AGG_DAY = 1;
     private const AGG_5MIN = 5;
+    private const AGG_1MIN = 6;
+
+    private const RUN_LIMIT = 500;        // höchstens so viele Vorgänge an die Kachel senden
+    private const RUN_SECONDS = 12.0;     // Zeitbudget für das Auswerten der Rohdaten
+    private const HEAT_THRESHOLD = 30.0;  // W: ab hier gilt ein Verbraucher als eingeschaltet
+    private const CHARGE_THRESHOLD = 100.0;
 
     // Objekttypen
     private const OT_CATEGORY = 0;
@@ -87,6 +93,7 @@ class EnergieoptimiererKachel extends IPSModule
         // Wallboxen: Werte der Wallbox-Instanz neben denen des Optimierers zeigen
         $this->RegisterPropertyBoolean('ShowWallbox', true);
         $this->RegisterPropertyString('PlugStates', '[]');
+        $this->RegisterPropertyInteger('SessionGap', 30); // Minuten Pause, die noch zum selben Ladevorgang gehören
 
         // Darstellung
         $this->RegisterPropertyString('Title', 'Energieverbrauch Optimierer');
@@ -175,6 +182,13 @@ class EnergieoptimiererKachel extends IPSModule
                 $request = is_string($Value) ? json_decode($Value, true) : $Value;
                 if (is_array($request)) {
                     $this->UpdateVisualizationValue(json_encode($this->BuildHistory($request)));
+                }
+                break;
+
+            case 'Sessions':
+                $request = is_string($Value) ? json_decode($Value, true) : $Value;
+                if (is_array($request)) {
+                    $this->UpdateVisualizationValue(json_encode($this->BuildSessions($request)));
                 }
                 break;
 
@@ -444,7 +458,7 @@ class EnergieoptimiererKachel extends IPSModule
                 $result[] = [$device['name'], $node];
             }
             foreach ($device['wb'] ?? [] as $node) {
-                $result[] = [$device['name'] . ' · Wallbox', $node];
+                $result[] = [$device['name'] . ($device['own'] === 'wallbox' ? ' · Wallbox' : ' · Gerätewerte'), $node];
             }
         }
         return $result;
@@ -498,7 +512,7 @@ class EnergieoptimiererKachel extends IPSModule
                 }
             }
             $this->SetPowerFactors($device);
-            $this->AttachWallbox($device, (int) ($row['Wallbox'] ?? 0), $structure);
+            $this->AttachOwnValues($device, (int) ($row['Wallbox'] ?? 0), $structure);
             $devices[] = $device;
         }
         $structure['devices'] = $devices;
@@ -767,38 +781,188 @@ class EnergieoptimiererKachel extends IPSModule
     }
 
     /**
-     * Werte der Wallbox selbst ergänzen. Die Wallbox ist das Objekt, unter dem die vom Optimierer
-     * geschaltete (oder gemessene) Variable liegt; im Formular lässt sie sich auch fest vorgeben.
+     * Werte des Geräts selbst ergänzen (Wallbox, Heizstab). Ausgangspunkt sind die Variablen, die der Optimierer
+     * schaltet oder misst; im Formular lässt sich das Objekt auch fest vorgeben.
      * Alle Werte werden nur angezeigt: Schalten bleibt Sache des Optimierers.
      */
-    private function AttachWallbox(array &$device, int $manual, array &$structure): void
+    private function AttachOwnValues(array &$device, int $manual, array &$structure): void
     {
         $device['wb'] = [];
-        if (!$this->ReadPropertyBoolean('ShowWallbox') || ($manual <= 0 && $device['kind'] !== 'ev' && $device['icon'] !== 'car')) {
+        $device['own'] = '';
+        $isCar = $device['kind'] === 'ev' || $device['icon'] === 'car';
+        if (!$this->ReadPropertyBoolean('ShowWallbox') || ($manual <= 0 && !$isCar && $device['icon'] !== 'heat')) {
             return;
         }
         $used = [];
-        $parents = [];
+        $targets = [];
         foreach ($device['nodes'] as $node) {
             $used[] = $node['id'];
             if (in_array($node['role'], ['status', 'usage'], true)) {
-                $parents[] = IPS_GetParent($node['id']);
+                $targets[] = $node['id'];
             }
         }
-        foreach ($manual > 0 ? [$manual] : array_unique($parents) as $parentID) {
-            if ($parentID <= 0 || $parentID === $structure['optimizer'] || !IPS_ObjectExists($parentID)) {
-                continue;
+        if ($isCar) {
+            foreach ($manual > 0 ? [$manual] : array_unique(array_map('IPS_GetParent', $targets)) as $parentID) {
+                if ($parentID <= 0 || $parentID === $structure['optimizer'] || !IPS_ObjectExists($parentID)) {
+                    continue;
+                }
+                $nodes = $this->ReadWallbox($parentID, $used);
+                // Ohne Status, Leistung oder Strom ist es keine Wallbox, sondern z. B. nur eine Kategorie
+                if (count(array_intersect(array_column($nodes, 'role'), ['wbStatus', 'wbPower', 'wbI1'])) > 0) {
+                    $device['wb'] = $nodes;
+                    $device['own'] = 'wallbox';
+                    $structure['containers'][] = $parentID;
+                    return;
+                }
             }
-            $nodes = $this->ReadWallbox($parentID, $used);
-            $roles = array_filter(array_column($nodes, 'role'));
-            // Ohne Status, Leistung oder Strom ist es keine Wallbox, sondern z. B. nur eine Kategorie
-            if (count(array_intersect($roles, ['wbStatus', 'wbPower', 'wbI1'])) === 0) {
-                continue;
-            }
-            $device['wb'] = $nodes;
-            $structure['containers'][] = $parentID;
             return;
         }
+        $root = $manual > 0 ? $manual : $this->FindDeviceFolder($targets, $device['source'], $structure['optimizer']);
+        if ($root > 0 && IPS_ObjectExists($root)) {
+            $device['wb'] = $this->ReadDeviceValues($root, $used, $device, $structure);
+            $device['own'] = count($device['wb']) > 0 ? 'values' : '';
+        }
+    }
+
+    /**
+     * Ordner des Geräts suchen: die nächste Kategorie oberhalb der Variablen, die zum Gerätenamen passt.
+     * Bei KNX verteilen sich die Werte auf mehrere Instanzen innerhalb dieser Kategorie.
+     */
+    private function FindDeviceFolder(array $targets, string $name, int $optimizer): int
+    {
+        foreach ($targets as $target) {
+            $id = IPS_GetParent($target);
+            for ($level = 0; $level < 5 && $id > 0; $level++) {
+                $object = IPS_GetObject($id);
+                if ($object['ObjectType'] === self::OT_CATEGORY) {
+                    $folder = (string) $object['ObjectName'];
+                    if (mb_stripos($folder, $name) !== false || (mb_strlen($folder) > 3 && mb_stripos($name, $folder) !== false)
+                        || preg_match('/heizstab|warmwasser|boiler/iu', $folder)) {
+                        return $id;
+                    }
+                }
+                $id = IPS_GetParent($id);
+            }
+        }
+        // Kein passender Ordner: die Instanz selbst
+        foreach ($targets as $target) {
+            $id = IPS_GetParent($target);
+            if ($id > 0 && $id !== $optimizer && IPS_InstanceExists($id)) {
+                return $id;
+            }
+        }
+        return 0;
+    }
+
+    private function ReadDeviceValues(int $root, array $used, array $device, array &$structure): array
+    {
+        $entries = [];
+        $showHidden = $this->ReadPropertyBoolean('ShowHidden');
+        $read = function (int $parentID, string $instance) use (&$read, &$entries, &$structure, $showHidden)
+        {
+            $structure['containers'][] = $parentID;
+            $children = [];
+            foreach (IPS_GetChildrenIDs($parentID) as $id) {
+                $children[] = [IPS_GetObject($id)['ObjectPosition'], $id];
+            }
+            sort($children);
+            foreach ($children as [, $id]) {
+                $object = IPS_GetObject($id);
+                if ($object['ObjectIsHidden'] && !$showHidden) {
+                    continue;
+                }
+                if (in_array($object['ObjectType'], [self::OT_VARIABLE, self::OT_LINK], true)) {
+                    $label = trim(IPS_GetName($id));
+                    // KNX-Instanzen nennen ihre Variable oft nur "Wert" oder "Value"
+                    if ($instance !== '' && preg_match('/^(wert|value|status|state)\s*\d*$/iu', $label)) {
+                        $label = $instance;
+                    }
+                    $entries[] = [$id, $object['ObjectType'] === self::OT_LINK ? (int) IPS_GetLink($id)['TargetID'] : $id, $label];
+                } elseif ($object['ObjectType'] === self::OT_INSTANCE && $instance === '') {
+                    $read($id, trim((string) $object['ObjectName']));
+                }
+            }
+        };
+        $read($root, IPS_InstanceExists($root) ? IPS_GetName($root) : '');
+
+        $measured = in_array('usage', array_column($device['nodes'], 'role'), true);
+        $nodes = [];
+        $taken = [];
+        foreach ($entries as [$id, $target, $label]) {
+            if (in_array($target, $used, true) || !IPS_VariableExists($target) || count($nodes) >= 60) {
+                continue;
+            }
+            $used[] = $target;
+            $node = $this->BuildNode('w' . $id, $target, $label, true);
+            if ($node === null) {
+                continue;
+            }
+            $this->SplitUnit($node, $label);
+            // "Heizstab Stufe" in der Karte "Heizstab" heißt nur "Stufe"
+            $short = trim((string) preg_replace('/^' . preg_quote($device['source'], '/') . '[\s:_-]+/iu', '', $node['label']));
+            $node['label'] = $short !== '' ? $short : $node['label'];
+            $role = self::ValueRole($label, $node, $measured);
+            if ($role !== '' && !isset($taken[$role])) {
+                $taken[$role] = true;
+                $node['role'] = $role;
+                if ($role === 'wbPower') {
+                    $node['pf'] = self::WattFactor($node['suf']) ?? 1.0;
+                }
+                if ($role === 'hCounter' && !preg_match('/zähler/iu', $node['label'])) {
+                    $node['label'] .= ' (Zähler)';
+                }
+            }
+            $nodes[] = $node;
+        }
+        return self::SortByRole($nodes, ['hTemp', 'hTemp2', 'hStage', 'wbPower', 'hCounter']);
+    }
+
+    /** Bedeutung eines Gerätewerts am Namen und an der Einheit erkennen; Unbekanntes erscheint als weiterer Wert */
+    private static function ValueRole(string $name, array $node, bool $measured): string
+    {
+        $name = mb_strtolower($name);
+        $unit = trim($node['suf']);
+        if ($node['type'] === 3) {
+            return preg_match('/diagnose|fehler|error|störung|status/u', $name) ? 'hDiag' : '';
+        }
+        if ($node['type'] === 0) {
+            return '';
+        }
+        if ($unit === '°C' || preg_match('/temperatur|temperature/u', $name)) {
+            return preg_match('/boiler|speicher|wasser|puffer|tank/u', $name) ? 'hTemp' : 'hTemp2';
+        }
+        if (preg_match('/stufe|stage/u', $name)) {
+            return 'hStage';
+        }
+        if (in_array($unit, ['Wh', 'kWh', 'MWh'], true)) {
+            return 'hCounter';
+        }
+        if (!$measured && self::WattFactor($unit) !== null && preg_match('/leistung|power/u', $name) && !preg_match('/soll|anforderung|max|min\b|setpoint|target/u', $name)) {
+            return 'wbPower';
+        }
+        return '';
+    }
+
+    /** Einheit steht bei manchen Geräten (auch) im Namen, z. B. "aktuelle Leistung (kW)" */
+    private function SplitUnit(array &$node, string $name): void
+    {
+        if (preg_match('/^(.*\S)\s*\((k?Wh?|MWh?|A|V|°C|%)\)$/u', $name, $match)) {
+            $node['label'] = $match[1];
+            if (trim($node['suf']) === '') {
+                $node['suf'] = ' ' . $match[2];
+            }
+        }
+    }
+
+    /** Wichtiges zuerst, unbekannte Werte in der Reihenfolge des Objektbaums dahinter */
+    private static function SortByRole(array $nodes, array $roles): array
+    {
+        $order = array_flip($roles);
+        usort($nodes, function ($a, $b) use ($order)
+        {
+            return ($order[$a['role']] ?? 99) <=> ($order[$b['role']] ?? 99);
+        });
+        return $nodes;
     }
 
     private function ReadWallbox(int $parentID, array $used): array
@@ -824,13 +988,7 @@ class EnergieoptimiererKachel extends IPSModule
             if ($node === null) {
                 continue;
             }
-            // Einheit steht bei manchen Geräten nur im Namen, z. B. "aktuelle Leistung (kW)"
-            if (preg_match('/^(.*\S)\s*\((k?Wh?|MW|A|V)\)$/u', $name, $match)) {
-                $node['label'] = $match[1];
-                if (trim($node['suf']) === '') {
-                    $node['suf'] = ' ' . $match[2];
-                }
-            }
+            $this->SplitUnit($node, $name);
             $role = self::WallboxRole($name, $node);
             if ($role !== '' && !isset($taken[$role])) {
                 $taken[$role] = true;
@@ -841,13 +999,7 @@ class EnergieoptimiererKachel extends IPSModule
             }
             $nodes[] = $node;
         }
-        // Wichtiges zuerst, unbekannte Werte in der Reihenfolge des Objektbaums dahinter
-        $order = array_flip(['wbStatus', 'wbPower', 'wbI1', 'wbI2', 'wbI3', 'wbU1', 'wbU2', 'wbU3', 'wbEnergy', 'wbTime', 'wbSession', 'wbLimit', 'wbEnd']);
-        usort($nodes, function ($a, $b) use ($order)
-        {
-            return ($order[$a['role']] ?? 99) <=> ($order[$b['role']] ?? 99);
-        });
-        return $nodes;
+        return self::SortByRole($nodes, ['wbStatus', 'wbPower', 'wbI1', 'wbI2', 'wbI3', 'wbU1', 'wbU2', 'wbU3', 'wbEnergy', 'wbTime', 'wbSession', 'wbLimit', 'wbEnd']);
     }
 
     /** Bedeutung einer Wallbox-Variable am Namen erkennen; Unbekanntes erscheint als weiterer Wert */
@@ -1218,7 +1370,7 @@ class EnergieoptimiererKachel extends IPSModule
 
     private function Clock(): array
     {
-        return ['nowMs' => (int) round(microtime(true) * 1000), 'tz' => (int) date('Z')];
+        return ['nowMs' => (int) round(microtime(true) * 1000), 'tz' => (int) date('Z'), 'zone' => date_default_timezone_get()];
     }
 
     private function BuildState(array $structure, array $values): array
@@ -1266,6 +1418,9 @@ class EnergieoptimiererKachel extends IPSModule
             if ($node['role'] === 'wbStatus') {
                 $values[$node['o']][] = $this->PlugClass($text);
             }
+        }
+        foreach ($this->EnergySummary($structure) as $key => $energy) {
+            $values['e:' . $key] = [$energy, '', 0];
         }
         return $values;
     }
@@ -1398,24 +1553,7 @@ class EnergieoptimiererKachel extends IPSModule
         $range = (string) ($request['range'] ?? 'day');
         $offset = min(0, (int) ($request['offset'] ?? 0));
 
-        $y = (int) date('Y');
-        $m = (int) date('n');
-        $d = (int) date('j');
-        switch ($range) {
-            case 'week':
-                $dow = (int) date('N');
-                $from = mktime(0, 0, 0, $m, $d - ($dow - 1) + 7 * $offset, $y);
-                $to = mktime(0, 0, 0, $m, $d - ($dow - 1) + 7 * ($offset + 1), $y);
-                break;
-            case 'month':
-                $from = mktime(0, 0, 0, $m + $offset, 1, $y);
-                $to = mktime(0, 0, 0, $m + $offset + 1, 1, $y);
-                break;
-            default:
-                $range = 'day';
-                $from = mktime(0, 0, 0, $m, $d + $offset, $y);
-                $to = mktime(0, 0, 0, $m, $d + $offset + 1, $y);
-        }
+        [$range, $from, $to] = self::RangeBounds($range, $offset);
         $response = ['type' => 'history', 'rid' => $request['rid'] ?? null, 'key' => $key, 'range' => $range, 'offset' => $offset,
             'from' => $from, 'to' => $to, 'series' => []];
 
@@ -1442,7 +1580,7 @@ class EnergieoptimiererKachel extends IPSModule
         {
             return !empty($node['log']) && IPS_VariableExists($node['id']);
         }));
-        $order = ['usage' => 0, 'wbPower' => 1, 'status' => 2, 'soc' => 3];
+        $order = ['usage' => 0, 'wbPower' => 1, 'hTemp' => 2, 'status' => 3, 'soc' => 4];
         usort($nodes, function ($a, $b) use ($order)
         {
             return ($order[$a['role']] ?? 9) <=> ($order[$b['role']] ?? 9);
@@ -1450,31 +1588,39 @@ class EnergieoptimiererKachel extends IPSModule
         if (count($nodes) === 0) {
             return $response + ['error' => 'Für diesen Eintrag wird keine Variable im Archiv aufgezeichnet.'];
         }
-        $queryTo = min($to, time());
         $energy = false;
         foreach ($nodes as $node) {
+            // Zählervariablen (z. B. "Heizstab Energie"): Zuwachs je Stunde bzw. Tag statt Mittelwert
+            if (AC_GetAggregationType($archiveID, $node['id']) === 1) {
+                $unit = trim($node['suf']);
+                $response['series'][] = [
+                    'name' => $node['label'], 'role' => 'counter', 'kind' => 'bar', 'unit' => $unit === 'Wh' ? 'kWh' : $unit, 'dig' => max(1, $node['dig']),
+                    'points' => $this->SlotPoints($archiveID, $node['id'], $unit === 'Wh' ? 0.001 : 1.0, $range, $from, $to, true)
+                ];
+                continue;
+            }
             $isPower = isset($node['pf']) || self::WattFactor($node['suf']) !== null;
             $factor = $isPower ? ($node['pf'] ?? self::WattFactor($node['suf'])) * $sign : 1.0;
             $response['series'][] = [
                 'name' => $node['label'], 'role' => $node['role'], 'kind' => 'line', 'unit' => $isPower ? 'W' : trim($node['suf']), 'dig' => $node['dig'],
-                'points' => $this->LinePoints($archiveID, $node['id'], (float) $factor, $range, $from, $queryTo)
+                'points' => $this->LinePoints($archiveID, $node['id'], (float) $factor, $range, $from, $to)
             ];
             // Energie des Geräts aus der gemessenen bzw. geschalteten Leistung
             if ($isPower && !$energy && in_array($node['role'], ['usage', 'wbPower', 'status'], true)) {
                 $energy = true;
                 $response['series'][] = [
                     'name' => $node['role'] !== 'status' ? 'Energie' : 'Energie (aus Sollwert)', 'role' => 'energy', 'kind' => 'bar', 'unit' => 'kWh', 'dig' => 2,
-                    'points' => $this->EnergyPoints($archiveID, $node['id'], (float) $factor, $range, $from, $queryTo)
+                    'points' => $this->SlotPoints($archiveID, $node['id'], (float) $factor, $range, $from, $to, false)
                 ];
             }
         }
         return $response;
     }
 
-    /** Ø mit Min/Max: 5 Minuten (Tag) bzw. Stunden (Woche/Monat) */
+    /** Ø mit Min/Max: Minuten (Stunde), 5 Minuten (Tag), Stunden (Woche/Monat) bzw. Tage (Jahr) */
     private function LinePoints(int $archiveID, int $id, float $factor, string $range, int $from, int $to): array
     {
-        $values = @AC_GetAggregatedValues($archiveID, $id, $range === 'day' ? self::AGG_5MIN : self::AGG_HOUR, $from, $to, 0);
+        $values = @AC_GetAggregatedValues($archiveID, $id, ['hour' => self::AGG_1MIN, 'day' => self::AGG_5MIN, 'year' => self::AGG_DAY][$range] ?? self::AGG_HOUR, $from, $to - 1, 0);
         $points = [];
         foreach (is_array($values) ? $values : [] as $row) {
             $a = (float) $row['Min'] * $factor;
@@ -1488,22 +1634,368 @@ class EnergieoptimiererKachel extends IPSModule
         return $points;
     }
 
-    /** kWh je Stunde (Tag) bzw. je Tag (Woche/Monat), aus den Stundenmittelwerten der Leistung */
-    private function EnergyPoints(int $archiveID, int $id, float $factor, string $range, int $from, int $to): array
+    /** Zeitraum in Ortszeit: Stunde, Tag, Woche (ab Montag), Monat oder Jahr */
+    private static function RangeBounds(string $range, int $offset): array
     {
-        $values = @AC_GetAggregatedValues($archiveID, $id, self::AGG_HOUR, $from, $to, 0);
+        $y = (int) date('Y');
+        $m = (int) date('n');
+        $d = (int) date('j');
+        switch ($range) {
+            case 'hour':
+                // Volle Stunde über die Sekunden, damit die doppelte Stunde der Zeitumstellung stimmt
+                $from = time() - (int) date('i') * 60 - (int) date('s') + 3600 * $offset;
+                return [$range, $from, $from + 3600];
+            case 'week':
+                $monday = $d - (int) date('N') + 1 + 7 * $offset;
+                return [$range, mktime(0, 0, 0, $m, $monday, $y), mktime(0, 0, 0, $m, $monday + 7, $y)];
+            case 'month':
+                return [$range, mktime(0, 0, 0, $m + $offset, 1, $y), mktime(0, 0, 0, $m + $offset + 1, 1, $y)];
+            case 'year':
+                return [$range, mktime(0, 0, 0, 1, 1, $y + $offset), mktime(0, 0, 0, 1, 1, $y + $offset + 1)];
+            default:
+                return ['day', mktime(0, 0, 0, $m, $d + $offset, $y), mktime(0, 0, 0, $m, $d + $offset + 1, $y)];
+        }
+    }
+
+    /** Beginn des Balkens, in den ein Zeitpunkt fällt: 5 Minuten, Stunde, Tag oder Monat */
+    private static function SlotStart(int $time, string $range): int
+    {
+        switch ($range) {
+            case 'hour':
+                return $time - $time % 300;
+            case 'day':
+                return $time - (int) date('i', $time) * 60 - (int) date('s', $time);
+            case 'year':
+                return mktime(0, 0, 0, (int) date('n', $time), 1, (int) date('Y', $time));
+            default:
+                return mktime(0, 0, 0, (int) date('n', $time), (int) date('j', $time), (int) date('Y', $time));
+        }
+    }
+
+    /**
+     * Hinweis: Das Archiv liefert nur ganze Abschnitte. $to ist daher immer das Ende des Zeitraums, auch wenn es in
+     * der Zukunft liegt; sonst fehlt die laufende Stunde.
+     * Balken [Beginn, Summe, Höchstwert]: kWh aus der mittleren Leistung bzw. Zuwachs eines Zählers
+     */
+    private function SlotPoints(int $archiveID, int $id, float $factor, string $range, int $from, int $to, bool $counter): array
+    {
+        $level = ['hour' => self::AGG_5MIN, 'year' => self::AGG_DAY][$range] ?? self::AGG_HOUR;
+        $length = [self::AGG_5MIN => 300, self::AGG_HOUR => 3600, self::AGG_DAY => 90000][$level];
+        $values = @AC_GetAggregatedValues($archiveID, $id, $level, $from, $to - 1, 0);
         $sums = [];
         foreach (is_array($values) ? $values : [] as $row) {
             $start = (int) $row['TimeStamp'];
-            $slot = $range === 'day' ? $start : mktime(0, 0, 0, (int) date('n', $start), (int) date('j', $start), (int) date('Y', $start));
-            $seconds = min(3600, (int) ($row['Duration'] ?? 3600));
-            $sums[$slot] = ($sums[$slot] ?? 0.0) + (float) $row['Avg'] * $factor * $seconds / 3600000;
+            if ($start < $from || $start >= $to) {
+                continue;
+            }
+            $slot = self::SlotStart($start, $range);
+            // Der laufende Abschnitt zählt nur bis jetzt
+            $seconds = max(0, min($length, (int) ($row['Duration'] ?? $length), time() - $start));
+            $amount = (float) $row['Avg'] * $factor * ($counter ? 1 : $seconds / 3600000);
+            $peak = max((float) $row['Min'] * $factor, (float) $row['Max'] * $factor);
+            $sums[$slot] = [($sums[$slot][0] ?? 0.0) + $amount, max($sums[$slot][1] ?? $peak, $peak)];
         }
         ksort($sums);
         $points = [];
-        foreach ($sums as $start => $sum) {
-            $points[] = [$start, round($sum, 3)];
+        foreach ($sums as $start => [$sum, $peak]) {
+            $points[] = [$start, round($sum, 4), round($peak, 1)];
         }
         return $points;
+    }
+
+    // ---------------------------------------------------------------------
+    //  Ladehistorie und Heizhistorie
+    // ---------------------------------------------------------------------
+
+    /** Archivierte Leistung eines Geräts: gemessen, notfalls (außer bei Wallboxen) der Sollwert */
+    private function PowerNode(array $device): ?array
+    {
+        $nodes = array_merge($device['nodes'], $device['wb'] ?? []);
+        foreach ($device['own'] === 'wallbox' ? ['usage', 'wbPower'] : ['usage', 'wbPower', 'status'] as $role) {
+            foreach ($nodes as $node) {
+                if ($node['role'] === $role && !empty($node['log']) && isset($node['pf']) && IPS_VariableExists($node['id'])) {
+                    return $node;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Energie der laufenden Stunde, heute, dieser Woche und dieses Monats; höchstens alle 5 Minuten neu */
+    private function EnergySummary(array $structure): array
+    {
+        $archiveID = $this->GetArchiveID();
+        if ($archiveID === 0) {
+            return [];
+        }
+        $cache = json_decode($this->GetBuffer('Energy'), true);
+        $cache = is_array($cache) ? $cache : [];
+        $result = [];
+        $keep = [];
+        foreach ($structure['devices'] as $device) {
+            $node = $device['own'] === 'wallbox' ? null : $this->PowerNode($device);
+            if ($node === null || $node['role'] === 'status') {
+                continue;
+            }
+            $key = $device['key'];
+            $old = $cache[$key] ?? null;
+            if (is_array($old) && $old['id'] === $node['id'] && time() - $old['t'] < 300 && date('YmdH', $old['t']) === date('YmdH')) {
+                $keep[$key] = $old;
+            } else {
+                $starts = [];
+                foreach (['hour', 'day', 'week', 'month'] as $range) {
+                    $starts[] = self::RangeBounds($range, 0)[1];
+                }
+                $sums = [0.0, 0.0, 0.0, 0.0];
+                foreach ($this->SlotPoints($archiveID, $node['id'], (float) $node['pf'], 'day', min($starts), self::RangeBounds('day', 0)[2], false) as $point) {
+                    foreach ($starts as $index => $start) {
+                        if ($point[0] >= $start) {
+                            $sums[$index] += $point[1];
+                        }
+                    }
+                }
+                $keep[$key] = ['t' => time(), 'id' => $node['id'], 'v' => array_map(function ($sum)
+                {
+                    return round($sum, 3);
+                }, $sums)];
+            }
+            $result[$key] = $keep[$key]['v'];
+        }
+        $this->SetBuffer('Energy', (string) json_encode((object) $keep));
+        return $result;
+    }
+
+    /** Historie eines Geräts oder aller Ladepunkte ("lp"): Energie je Abschnitt, Verlauf und einzelne Vorgänge */
+    private function BuildSessions(array $request): array
+    {
+        $key = (string) ($request['key'] ?? '');
+        $offset = min(0, (int) ($request['offset'] ?? 0));
+        [$range, $from, $to] = self::RangeBounds((string) ($request['range'] ?? 'month'), $offset);
+        $response = ['type' => 'sessions', 'rid' => $request['rid'] ?? null, 'key' => $key, 'range' => $range, 'offset' => $offset,
+            'from' => $from, 'to' => $to, 'series' => [], 'list' => [], 'slots' => [], 'hints' => []];
+
+        $archiveID = $this->GetArchiveID();
+        $devices = array_values(array_filter($this->GetStructure()['devices'], function ($device) use ($key)
+        {
+            return $key === 'lp' ? $device['own'] === 'wallbox' : $device['key'] === $key;
+        }));
+        $deadline = microtime(true) + self::RUN_SECONDS;
+        $slots = [];
+        $found = false;
+        foreach ($devices as $device) {
+            $node = $archiveID > 0 ? $this->PowerNode($device) : null;
+            if ($node === null) {
+                $response['hints'][] = $device['name'] . ': Die gemessene Leistung wird nicht archiviert. Bitte die Leistungsvariable im Archiv (Archive Control) aktivieren.';
+                continue;
+            }
+            $found = true;
+            $charging = $device['own'] === 'wallbox';
+            $factor = (float) $node['pf'];
+            if ($node['role'] === 'status') {
+                $response['hints'][] = $device['name'] . ': berechnet aus dem Sollwert, weil keine gemessene Leistung archiviert ist.';
+            }
+            $bars = $this->SlotPoints($archiveID, $node['id'], $factor, $range, $from, $to, false);
+            $response['series'][] = ['name' => $key === 'lp' ? $device['name'] : 'Energie', 'role' => 'energy', 'kind' => 'bar', 'unit' => 'kWh', 'dig' => 2, 'points' => $bars];
+            foreach ($bars as [$start, $sum, $peak]) {
+                $slots[$start] = [($slots[$start][0] ?? 0.0) + $sum, $slots[$start][1] ?? 0, max($slots[$start][2] ?? 0.0, $peak)];
+            }
+            if ($key !== 'lp') {
+                $response['series'][] = ['name' => $charging ? 'Ladeleistung' : 'Leistung', 'role' => 'wbPower', 'kind' => 'line', 'unit' => 'W', 'dig' => 0,
+                    'points' => $this->LinePoints($archiveID, $node['id'], $factor, $range, $from, $to)];
+                foreach ($device['wb'] as $value) {
+                    if (in_array($value['role'], ['hTemp', 'hStage'], true) && $value['log']) {
+                        $response['series'][] = ['name' => $value['label'], 'role' => $value['role'], 'kind' => 'line', 'unit' => trim($value['suf']), 'dig' => max(1, $value['dig']),
+                            'points' => $this->LinePoints($archiveID, $value['id'], 1.0, $range, $from, $to)];
+                    }
+                }
+            }
+            // Für ein ganzes Jahr wären das zu viele Rohdaten: dort nur Monatswerte
+            if ($range === 'year') {
+                continue;
+            }
+            $result = $this->FindRuns($archiveID, $node, $charging ? self::CHARGE_THRESHOLD : self::HEAT_THRESHOLD, $from, $to, $range, $deadline);
+            foreach ($result['slots'] as $start => $seconds) {
+                $slots[$start] = [$slots[$start][0] ?? 0.0, ($slots[$start][1] ?? 0) + $seconds, $slots[$start][2] ?? 0.0];
+            }
+            if ($result['coarse']) {
+                $response['hints'][] = $device['name'] . ': Für einen Teil des Zeitraums liegen nur Stundenwerte vor, Beginn und Ende sind dort auf die Stunde genau.';
+            }
+            foreach ($this->MergeRuns($archiveID, $device, $result['runs'], $charging) as $run) {
+                // Woche und Monat zählen jeden Vorgang genau einmal, und zwar bei seinem Beginn
+                $inside = in_array($range, ['hour', 'day'], true) ? $run[1] > $from && $run[0] < $to : $run[0] >= $from && $run[0] < $to;
+                if ($inside && $run[2] >= 60) {
+                    $response['list'][] = ['name' => $device['name'], 's' => $run[0], 'e' => $run[1], 'on' => $run[2], 'kwh' => round($run[3], 3), 'max' => round($run[4]),
+                        'open' => time() - $run[1] < 90];
+                }
+            }
+        }
+        if (!$found) {
+            return $response + ['error' => $response['hints'][0] ?? 'Dieses Gerät gibt es nicht mehr.'];
+        }
+        ksort($slots);
+        foreach ($slots as $start => $slot) {
+            if ($slot[0] > 0.0005 || $slot[1] > 0) {
+                $response['slots'][] = [$start, round($slot[0], 3), $slot[1], $slot[2]];
+            }
+        }
+        usort($response['list'], function ($a, $b)
+        {
+            return $b['s'] <=> $a['s'];
+        });
+        $response['count'] = count($response['list']);
+        $response['list'] = array_slice($response['list'], 0, self::RUN_LIMIT);
+        return $response;
+    }
+
+    /**
+     * Zeiten mit Leistung über der Schwelle aus den Rohdaten: [Beginn, Ende, Sekunden, kWh, Höchstwert].
+     * Die Stundenwerte zeigen vorab, wo sich das Lesen der Rohdaten lohnt.
+     */
+    private function FindRuns(int $archiveID, array $node, float $threshold, int $from, int $to, string $range, float $deadline): array
+    {
+        $id = $node['id'];
+        $factor = (float) $node['pf'];
+        $hours = @AC_GetAggregatedValues($archiveID, $id, self::AGG_HOUR, $from - 86400, $to - 1, 0);
+        $hours = is_array($hours) ? $hours : [];
+        usort($hours, function ($a, $b)
+        {
+            return $a['TimeStamp'] <=> $b['TimeStamp'];
+        });
+        $blocks = [];
+        foreach ($hours as $row) {
+            if (max((float) $row['Min'] * $factor, (float) $row['Max'] * $factor) <= $threshold) {
+                continue;
+            }
+            $start = (int) $row['TimeStamp'];
+            $last = count($blocks) - 1;
+            if ($last >= 0 && $blocks[$last]['e'] === $start) {
+                $blocks[$last]['e'] = $start + 3600;
+                $blocks[$last]['rows'][] = $row;
+            } else {
+                $blocks[] = ['s' => $start, 'e' => $start + 3600, 'rows' => [$row]];
+            }
+        }
+        $runs = [];
+        $slots = [];
+        $coarse = false;
+        $add = function (int $start, int $end, float $power) use (&$runs, &$slots, $range, $from, $to)
+        {
+            $last = count($runs) - 1;
+            if ($last >= 0 && $runs[$last][1] === $start) {
+                $runs[$last][1] = $end;
+                $runs[$last][2] += $end - $start;
+                $runs[$last][3] += $power * ($end - $start) / 3600000;
+                $runs[$last][4] = max($runs[$last][4], $power);
+            } else {
+                $runs[] = [$start, $end, $end - $start, $power * ($end - $start) / 3600000, $power];
+            }
+            // Laufzeit auf die Balken verteilen
+            for ($time = max($start, $from), $stop = min($end, $to); $time < $stop; $time = $next) {
+                $slot = self::SlotStart($time, $range);
+                $next = min($stop, $range === 'hour' ? $slot + 300 : ($range === 'day' ? $slot + 3600 : self::SlotStart($slot + 100800, $range)));
+                $slots[$slot] = ($slots[$slot] ?? 0) + $next - $time;
+            }
+        };
+        // Neueste zuerst, damit bei sehr vielen Daten die aktuellen Vorgänge genau sind
+        foreach (array_reverse($blocks) as $block) {
+            $end = min($block['e'], time());
+            [$times, $values] = microtime(true) < $deadline ? $this->RawValues($archiveID, $id, $block['s'] - 3600, $end, $deadline) : [[], []];
+            $count = count($times);
+            if ($count === 0) {
+                $coarse = true;
+                foreach ($block['rows'] as $row) {
+                    if ((float) $row['Avg'] * $factor > 0) {
+                        $add((int) $row['TimeStamp'], min((int) $row['TimeStamp'] + 3600, time()), (float) $row['Avg'] * $factor);
+                    }
+                }
+                continue;
+            }
+            // Jeder Wert gilt, bis der nächste gespeichert wurde
+            for ($i = 0; $i < $count; $i++) {
+                $start = max($times[$i], $block['s']);
+                $stop = min($i + 1 < $count ? $times[$i + 1] : $end, $end);
+                $power = $values[$i] * $factor;
+                if ($power > $threshold && $stop > $start) {
+                    $add($start, $stop, $power);
+                }
+            }
+        }
+        usort($runs, function ($a, $b)
+        {
+            return $a[0] <=> $b[0];
+        });
+        return ['runs' => $runs, 'slots' => $slots, 'coarse' => $coarse];
+    }
+
+    /** Rohwerte aufsteigend als [Zeiten, Werte]; das Archiv liefert höchstens 10000 je Abfrage, neueste zuerst */
+    private function RawValues(int $archiveID, int $id, int $from, int $to, float $deadline): array
+    {
+        $times = [];
+        $values = [];
+        do {
+            $rows = @AC_GetLoggedValues($archiveID, $id, $from, $to, 10000);
+            $count = is_array($rows) ? count($rows) : 0;
+            for ($i = 0; $i < $count; $i++) {
+                $times[] = (int) $rows[$i]['TimeStamp'];
+                $values[] = (float) $rows[$i]['Value'];
+            }
+            $to = $count > 0 ? end($times) - 1 : 0;
+            unset($rows);
+            if ($count >= 10000 && microtime(true) > $deadline) {
+                return [[], []];
+            }
+        } while ($count >= 10000 && $to > $from);
+        return [array_reverse($times), array_reverse($values)];
+    }
+
+    /**
+     * Kurze Pausen gehören zum selben Vorgang (Überschussladen, Thermostat). Ist der Status der Wallbox archiviert,
+     * entscheidet er: Erst wenn das Auto abgesteckt war, beginnt ein neuer Ladevorgang.
+     */
+    private function MergeRuns(int $archiveID, array $device, array $runs, bool $charging): array
+    {
+        $gap = $charging ? max(0, $this->ReadPropertyInteger('SessionGap')) * 60 : 300;
+        $status = null;
+        foreach ($charging ? $device['wb'] : [] as $node) {
+            if ($node['role'] === 'wbStatus' && AC_GetLoggingStatus($archiveID, $node['id'])) {
+                $status = $node;
+            }
+        }
+        $result = [];
+        foreach ($runs as $run) {
+            $last = count($result) - 1;
+            if ($last >= 0) {
+                $pause = $run[0] - $result[$last][1];
+                $same = $pause <= $gap;
+                if ($status !== null && $pause > 60 && $pause <= 86400) {
+                    $states = $this->PlugStatesBetween($archiveID, $status, $result[$last][1], $run[0]);
+                    if (count($states) > 0) {
+                        $same = !in_array('free', $states, true);
+                    }
+                }
+                if ($same) {
+                    $result[$last] = [$result[$last][0], $run[1], $result[$last][2] + $run[2], $result[$last][3] + $run[3], max($result[$last][4], $run[4])];
+                    continue;
+                }
+            }
+            $result[] = $run;
+        }
+        return $result;
+    }
+
+    private function PlugStatesBetween(int $archiveID, array $node, int $from, int $to): array
+    {
+        $rows = @AC_GetLoggedValues($archiveID, $node['id'], $from, $to, 200);
+        $states = [];
+        foreach (is_array($rows) ? $rows : [] as $row) {
+            $text = is_string($row['Value']) ? $row['Value'] : '';
+            foreach ($node['opts'] as $option) {
+                if (is_numeric($option[0]) && is_numeric($row['Value']) && (float) $option[0] === (float) $row['Value']) {
+                    $text = $option[1];
+                }
+            }
+            $states[] = $this->PlugClass((string) $text);
+        }
+        return $states;
     }
 }

@@ -240,9 +240,9 @@
                             }
                         },
                         {
-                            "caption": "Wallbox-Instanz (0 = automatisch)",
+                            "caption": "Wallbox / Geräteordner (0 = automatisch)",
                             "name": "Wallbox",
-                            "width": "260px",
+                            "width": "290px",
                             "add": 0,
                             "edit": {
                                 "type": "SelectObject"
@@ -263,16 +263,28 @@
         },
         {
             "type": "ExpansionPanel",
-            "caption": "Wallboxen",
+            "caption": "Wallbox und Heizstab",
             "items": [
                 {
                     "type": "CheckBox",
                     "name": "ShowWallbox",
-                    "caption": "Werte der Wallbox selbst anzeigen (Auto angeschlossen, tatsächliche Ladeleistung, Phasen, Ladevorgang)"
+                    "caption": "Werte der Geräte selbst anzeigen (Wallbox: Auto, Ladeleistung, Phasen · Heizstab: Temperaturen, Stufe, Diagnose)"
                 },
                 {
                     "type": "Label",
-                    "caption": "Die Wallbox wird automatisch gefunden: Es ist das Objekt, unter dem die vom Optimierer geschaltete Variable liegt. Abweichungen unter „Geräte anpassen“ eintragen."
+                    "caption": "Wallbox = Instanz der vom Optimierer geschalteten Variable. Heizstab = Ordner, in dem seine Variablen liegen. Abweichungen unter „Geräte anpassen“ eintragen."
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "SessionGap",
+                    "caption": "Ladehistorie: Pausen bis zu dieser Länge gehören zum selben Ladevorgang",
+                    "suffix": " Minuten",
+                    "minimum": 0,
+                    "maximum": 1440
+                },
+                {
+                    "type": "Label",
+                    "caption": "Tipp: Ist „Status Ladestation“ im Archiv aktiviert, beginnt ein neuer Ladevorgang erst, wenn das Auto abgesteckt war."
                 },
                 {
                     "type": "List",
